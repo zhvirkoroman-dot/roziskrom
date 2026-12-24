@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Рабочее пространство</title>
-  
-  <!-- Настройки PWA для Windows, Android и iOS -->
+  <title>Мой розыск</title>
+
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#2688eb">
+  <meta name="theme-color" content="#0077ff">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Задачи">
+  <meta name="apple-mobile-web-app-title" content="Мой розыск">
   <link rel="icon" type="image/png" href="./icon.png">
   <link rel="apple-touch-icon" href="./icon.png">
 
   <link rel="stylesheet" href="style.css">
 </head>
+<body>
 
   <!-- Индикатор загрузки -->
   <div id="loader" class="loader-overlay hidden">
@@ -24,156 +24,212 @@
     <div style="margin-top: 10px; font-weight: 500;">Синхронизация...</div>
   </div>
 
-  <!-- Шапка -->
+  <!-- Верхняя шапка -->
   <header class="app-header">
-    <h1 id="header-title">Рабочее пространство</h1>
+    <div class="row" style="gap: 10px;">
+      <img src="./icon.png" alt="" class="header-logo" onerror="this.style.display='none'">
+      <h1 id="header-title">Мой розыск</h1>
+    </div>
     <div class="row" style="gap: 8px;">
       <button class="icon-btn" onclick="toggleTheme()" title="Сменить тему">🌓</button>
       <button id="btn-refresh" class="icon-btn hidden" onclick="loadData()" title="Обновить">↻</button>
-      <button id="btn-open-modal" class="small hidden" onclick="openCreateModal()">+ Создать</button>
-      <button id="btn-logout" class="icon-btn hidden" onclick="logout()" title="Выйти из аккаунта">🚪</button>
+      <button id="btn-open-modal" class="small hidden" onclick="openCreateModal()">+ Добавить</button>
+      <button id="btn-logout" class="icon-btn hidden" onclick="logout()" title="Выйти">🚪</button>
     </div>
   </header>
 
-  <!-- Экран 1: Вход по ID сотрудника -->
+  <!-- Экран входа -->
   <div id="login-screen" class="container">
-    <div class="card" style="padding: 24px 20px; margin-top: 20px;">
-      <div style="font-size: 36px; text-align: center; margin-bottom: 8px;">👋</div>
-      <h2 style="margin: 0 0 8px 0; text-align: center;">Вход в систему</h2>
-      <p class="meta" style="text-align: center; margin-bottom: 16px;">Введите ваш персональный ID сотрудника (или код доступа), выданный администратором:</p>
-      
+    <div class="card" style="padding: 28px 20px; margin-top: 24px; text-align: center;">
+      <img src="./icon.png" alt="Мой розыск" style="width: 64px; height: 64px; border-radius: 16px; margin-bottom: 12px;" onerror="this.style.display='none'">
+      <h2 style="margin: 0 0 6px 0;">Мой розыск</h2>
+      <p class="meta" style="margin-bottom: 18px;">Введите ваш персональный ID инспектора для входа в систему:</p>
+
       <form onsubmit="handleLogin(event)">
-        <input type="text" id="login-id-input" placeholder="Например: 101 или ваш ID" required autocomplete="username">
-        <button type="submit" style="width: 100%;">Войти в рабочее пространство</button>
+        <input type="text" id="login-id-input" placeholder="Ваш ID сотрудника" required autocomplete="username">
+        <button type="submit" style="width: 100%;">Войти</button>
       </form>
-      <p id="login-error" class="meta hidden" style="color: var(--danger); text-align: center; margin-top: 12px; font-weight: 500;"></p>
+      <p id="login-error" class="meta hidden" style="color: var(--danger); margin-top: 12px; font-weight: 500;"></p>
     </div>
 
-    <!-- Подсказка по установке на телефон -->
     <div class="card meta" style="font-size: 12px; line-height: 1.5;">
-      <b>📲 Как установить как приложение на телефон:</b><br>
-      • <b>iPhone (Safari):</b> нажмите кнопку «Поделиться» (квадрат со стрелкой вверх) → <b>«На экран „Домой“»</b>.<br>
-      • <b>Android (Chrome / Яндекс):</b> нажмите меню <b>⋮</b> → <b>«Добавить на гл. экран»</b> или <b>«Установить приложение»</b>.
+      <b>📲 Установка на экран смартфона:</b><br>
+      • <b>iPhone (Safari):</b> нажмите «Поделиться» → <b>«На экран „Домой“»</b>.<br>
+      • <b>Android (Chrome):</b> меню <b>⋮</b> → <b>«Установить приложение»</b>.
     </div>
   </div>
 
-  <!-- Вкладка 1: Задачи -->
-  <main id="tab-tasks" class="container tab-content">
-    <div class="chips-row">
-      <button class="chip active" onclick="setQuickFilter('all', this)">Все задачи</button>
-      <button class="chip" onclick="setQuickFilter('mine', this)">Мои задачи</button>
-      <button class="chip" onclick="setQuickFilter('overdue', this)">Просроченные</button>
-      <button class="chip" onclick="setQuickFilter('high', this)">Срочные</button>
-    </div>
+  <!-- Контейнер свайп-вкладок -->
+  <div id="swipe-wrapper">
 
-    <input type="text" id="search-text" placeholder="🔍 Поиск по названию, проекту, описанию..." oninput="renderTasks()">
+    <!-- Вкладка 1: Все ДТП -->
+    <main id="tab-tasks" class="container tab-content active">
+      <div id="stories-bar" class="stories-bar"></div>
 
-    <div class="row" style="gap: 8px; margin-bottom: 12px;">
-      <select id="filter-user" onchange="renderTasks()" style="margin-bottom: 0;">
-        <option value="">Все исполнители</option>
-      </select>
-      <select id="filter-status" onchange="renderTasks()" style="margin-bottom: 0;">
-        <option value="active_only">Активные (Новые + В работе)</option>
-        <option value="">Все статусы</option>
-        <option value="new">Только новые</option>
-        <option value="in_progress">В работе</option>
-        <option value="done">Выполненные</option>
-      </select>
-    </div>
+      <div class="chips-row">
+        <button class="chip active" onclick="setQuickFilter('all', this)">Все ДТП</button>
+        <button class="chip" onclick="setQuickFilter('mine', this)">Мои материалы</button>
+        <button class="chip" onclick="setQuickFilter('overdue', this)">⚠️ Превышен срок</button>
+        <button class="chip" onclick="setQuickFilter('extended', this)">Продлённые</button>
+      </div>
 
-    <div id="tasks-list"></div>
-  </main>
+      <input type="text" id="search-text" placeholder="🔍 Поиск по № ДТП, месту, инспектору..." oninput="renderTasks()">
 
-  <!-- Вкладка 2: Нагрузка -->
-  <main id="tab-workload" class="container tab-content">
-    <div id="workload-list"></div>
-  </main>
+      <div class="row" style="gap: 8px; margin-bottom: 12px;">
+        <select id="filter-user" onchange="renderTasks()" style="margin-bottom: 0;">
+          <option value="">Все инспекторы</option>
+        </select>
+        <select id="filter-status" onchange="renderTasks()" style="margin-bottom: 0;">
+          <option value="active_only">В производстве</option>
+          <option value="">Все статусы</option>
+          <option value="Возбуждено">Возбуждено</option>
+          <option value="Продлено">Продлено</option>
+          <option value="Окончено">Окончено</option>
+        </select>
+      </div>
 
-  <!-- Вкладка 3: Календарь -->
-  <main id="tab-schedule" class="container tab-content">
-    <div class="row" style="gap: 8px; margin-bottom: 12px;">
-      <input type="month" id="filter-month" onchange="renderSchedule()" style="margin-bottom: 0;">
-      <select id="filter-sched-type" onchange="renderSchedule()" style="margin-bottom: 0;">
-        <option value="">Все события</option>
-        <option value="duty">Дежурства</option>
-        <option value="day_off">Выходные</option>
-        <option value="vacation">Отпуска</option>
-      </select>
-    </div>
-    <div id="schedule-list"></div>
-  </main>
+      <div id="tasks-list"></div>
+    </main>
 
-  <!-- Вкладка 4: Команда (Только для админов) -->
-  <main id="tab-admin" class="container tab-content">
-    <div class="card">
-      <div class="card-title" style="margin-bottom: 12px;">Добавить сотрудника</div>
-      <input type="text" id="new-user-id" placeholder="Придумайте ID / код входа (напр. 102)">
-      <input type="text" id="new-user-name" placeholder="Имя и Фамилия">
-      <select id="new-user-role">
-        <option value="worker">Работник (worker)</option>
-        <option value="admin">Администратор (admin)</option>
-      </select>
-      <button style="width: 100%;" onclick="addUser()">Добавить в команду</button>
-    </div>
+    <!-- Вкладка 2: Нагрузка за месяц -->
+    <main id="tab-workload" class="container tab-content">
+      <div class="card" style="padding: 12px 14px;">
+        <div class="row" style="justify-content: space-between; gap: 10px; margin-bottom: 8px;">
+          <div style="flex: 1;">
+            <label style="margin-bottom: 2px;">Расчётный месяц</label>
+            <input type="month" id="workload-month" onchange="renderWorkload()" style="margin-bottom: 0;">
+          </div>
+          <div id="workload-summary" style="text-align: right;"></div>
+        </div>
+        <div class="meta" style="font-size: 11.5px;">
+          Учитываются материалы ДТП за месяц + поправка на дни <b>отпуска</b> и <b>больничного</b> по среднему коэффициенту.
+        </div>
+      </div>
 
-    <h3 style="margin: 16px 0 8px 0; font-size: 16px;">Состав команды</h3>
-    <div id="team-list"></div>
-  </main>
+      <div id="workload-list"></div>
+    </main>
 
-  <!-- Модальное окно (Создание / Редактирование) -->
-  <div id="modal" class="modal-overlay hidden">
-    <div class="modal-box">
-      <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+    <!-- Вкладка 3: Календарь на месяц -->
+    <main id="tab-schedule" class="container tab-content">
+      <div class="card" style="padding: 12px;">
+        <div class="row" style="justify-content: space-between; gap: 8px; margin-bottom: 10px;">
+          <input type="month" id="filter-month" onchange="renderSchedule()" style="margin-bottom: 0; flex: 1;">
+          <select id="filter-sched-user" onchange="renderSchedule()" style="margin-bottom: 0; flex: 1.2;">
+            <option value="">Все инспекторы</option>
+          </select>
+          <button class="small" onclick="openScheduleModal()" style="white-space: nowrap;">+ Внести</button>
+        </div>
+
+        <!-- Легенда -->
+        <div class="row" style="gap: 10px; flex-wrap: wrap; font-size: 11px; color: var(--text-meta); margin-bottom: 10px;">
+          <span><i class="dot duty"></i> Дежурство</span>
+          <span><i class="dot training"></i> День занятий</span>
+          <span><i class="dot vacation"></i> Отпуск</span>
+          <span><i class="dot sick"></i> Больничный</span>
+        </div>
+
+        <!-- Сетка дней недели -->
+        <div class="cal-weekdays">
+          <div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div style="color:var(--danger);">Сб</div><div style="color:var(--danger);">Вс</div>
+        </div>
+        <div id="calendar-grid" class="cal-grid"></div>
+      </div>
+
+      <h3 id="selected-day-title" style="margin: 14px 4px 8px 4px; font-size: 14px; color: var(--text-meta);">События за месяц</h3>
+      <div id="schedule-list"></div>
+    </main>
+
+    <!-- Вкладка 4: Команда -->
+    <main id="tab-admin" class="container tab-content">
+      <div class="card">
+        <div class="card-title" style="margin-bottom: 12px;">Добавить инспектора</div>
+        <input type="text" id="new-user-id" placeholder="Код входа (ID), например: 102">
+        <input type="text" id="new-user-name" placeholder="Звание, Фамилия И.О.">
+        <select id="new-user-role">
+          <option value="worker">Инспектор (worker)</option>
+          <option value="admin">Руководитель / Админ (admin)</option>
+        </select>
+        <button style="width: 100%;" onclick="addUser()">Добавить в команду</button>
+      </div>
+
+      <h3 style="margin: 16px 0 8px 0; font-size: 15px; color: var(--text-meta);">Личный состав</h3>
+      <div id="team-list"></div>
+    </main>
+
+  </div>
+
+  <!-- Нижняя шторка (Modal Bottom Sheet) -->
+  <div id="modal" class="modal-overlay hidden" onclick="if(event.target===this) closeModal()">
+    <div id="modal-sheet" class="modal-box">
+      <div class="sheet-handle"></div>
+      <div class="row" style="justify-content: space-between; margin-bottom: 14px;">
         <div id="modal-switcher" class="row" style="gap: 6px;">
-          <button id="m-tab-task" class="small" onclick="switchModalForm('task')">Задача</button>
+          <button id="m-tab-task" class="small" onclick="switchModalForm('task')">Карточка ДТП</button>
           <button id="m-tab-sched" class="small secondary" onclick="switchModalForm('sched')">График / Отпуск</button>
         </div>
         <button class="icon-btn" onclick="closeModal()">✕</button>
       </div>
 
-      <!-- Форма задачи -->
+      <!-- Форма карточки ДТП -->
       <form id="form-task" onsubmit="submitTask(event)">
         <input type="hidden" id="t-id">
-        <label>Название задачи *</label>
-        <input type="text" id="t-title" required placeholder="Например: Подготовить отчет">
-
-        <label>Исполнитель *</label>
-        <select id="t-assignee" required></select>
 
         <div class="row" style="gap: 8px;">
           <div style="flex: 1;">
-            <label>Приоритет</label>
-            <select id="t-prio">
-              <option value="medium">Средний</option>
-              <option value="high">Высокий</option>
-              <option value="low">Низкий</option>
-            </select>
+            <label>№ ДТП *</label>
+            <input type="text" id="t-dtp-num" required placeholder="Напр. 452/26">
           </div>
-          <div style="flex: 1;">
-            <label>Дедлайн</label>
-            <input type="date" id="t-deadline">
+          <div style="flex: 1.4;">
+            <label>Инспектор *</label>
+            <select id="t-assignee" required></select>
           </div>
         </div>
 
-        <label>Проект / Тег</label>
-        <input type="text" id="t-project" placeholder="Например: Маркетинг">
+        <label>Место ДТП *</label>
+        <input type="text" id="t-place" required placeholder="Улица, дом или км автодороги">
 
-        <label>Ссылка (документ, макет)</label>
+        <div class="row" style="gap: 8px;">
+          <div style="flex: 1;">
+            <label>Дата (ДТП) *</label>
+            <input type="date" id="t-dtp-date" required onchange="previewKoapStatus()">
+          </div>
+          <div style="flex: 1;">
+            <label>Дата возбуждения *</label>
+            <input type="date" id="t-init-date" required onchange="previewKoapStatus()">
+          </div>
+        </div>
+
+        <div class="row" style="gap: 8px;">
+          <div style="flex: 1;">
+            <label>Статус истина *</label>
+            <select id="t-true-status" onchange="previewKoapStatus()">
+              <option value="Возбуждено">Возбуждено</option>
+              <option value="Продлено">Продлено</option>
+              <option value="Окончено">Окончено</option>
+            </select>
+          </div>
+          <div style="flex: 1;">
+            <label>Статус по КоАП РФ (авто)</label>
+            <div id="t-koap-preview" class="koap-preview-box">Возбуждено</div>
+          </div>
+        </div>
+
+        <label>Фабула / Марка, госномер, примечания</label>
+        <textarea id="t-desc" rows="2" placeholder="Дополнительные сведения по материалу..."></textarea>
+
+        <label>Ссылка на фото / схему ДТП</label>
         <input type="url" id="t-link" placeholder="https://...">
 
-        <label>Описание</label>
-        <textarea id="t-desc" rows="3" placeholder="Детали выполнения..."></textarea>
-
         <div class="row" style="gap: 8px; margin-top: 8px;">
-          <button type="submit" id="t-submit-btn" style="flex: 1;">Создать задачу</button>
+          <button type="submit" id="t-submit-btn" style="flex: 1;">Сохранить карточку</button>
           <button type="button" id="t-delete-btn" class="danger hidden" onclick="deleteCurrentTask()">Удалить</button>
         </div>
       </form>
 
-      <!-- Форма графика -->
+      <!-- Форма графика (Дежурство / День занятий / Отпуск / Больничный) -->
       <form id="form-sched" class="hidden" onsubmit="submitSchedule(event)">
         <div id="sched-user-wrap">
-          <label>Сотрудник *</label>
+          <label>Инспектор *</label>
           <select id="s-user"></select>
         </div>
 
@@ -188,27 +244,40 @@
           </div>
         </div>
 
-        <label>Тип события *</label>
+        <label>Статус в календаре *</label>
         <select id="s-type" required>
-          <option value="duty">Дежурство</option>
-          <option value="day_off">Выходной</option>
-          <option value="vacation">Отпуск</option>
+          <option value="duty">🚓 Дежурство</option>
+          <option value="training">📚 День занятий</option>
+          <option value="vacation">🌴 Отпуск</option>
+          <option value="sick">🏥 Больничный</option>
         </select>
 
         <label>Комментарий</label>
-        <input type="text" id="s-comment" placeholder="Необязательно">
+        <input type="text" id="s-comment" placeholder="Например: стрельбы / служебная подготовка">
 
-        <button type="submit" style="width: 100%; margin-top: 8px;">Добавить в календарь</button>
+        <button type="submit" style="width: 100%; margin-top: 8px;">Сохранить в календарь</button>
       </form>
     </div>
   </div>
 
   <!-- Нижняя навигация -->
   <nav id="bottom-nav" class="bottom-nav hidden">
-    <button id="nav-btn-tasks" class="active" onclick="switchTab('tasks', 'Задачи', this)">📋<span>Задачи</span></button>
-    <button onclick="switchTab('workload', 'Нагрузка', this)">📊<span>Нагрузка</span></button>
-    <button onclick="switchTab('schedule', 'Календарь', this)">📅<span>Календарь</span></button>
-    <button id="nav-admin" class="hidden" onclick="switchTab('admin', 'Команда', this)">👥<span>Команда</span></button>
+    <button id="nav-btn-tasks" class="active" onclick="switchTab('tasks', 'Все ДТП', this)">
+      <svg viewBox="0 0 24 24" class="nav-icon"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zM7 7h10v2H7V7zm0 4h10v2H7v-2zm0 4h7v2H7v-2z"/></svg>
+      <span>Все ДТП</span>
+    </button>
+    <button id="nav-btn-workload" onclick="switchTab('workload', 'Нагрузка', this)">
+      <svg viewBox="0 0 24 24" class="nav-icon"><path d="M5 9.2h3V19H5V9.2zM10.6 5h2.8v14h-2.8V5zm5.6 8H19v6h-2.8v-6z"/></svg>
+      <span>Нагрузка</span>
+    </button>
+    <button id="nav-btn-schedule" onclick="switchTab('schedule', 'Календарь', this)">
+      <svg viewBox="0 0 24 24" class="nav-icon"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zm0-12H5V6h14v2z"/></svg>
+      <span>Календарь</span>
+    </button>
+    <button id="nav-admin" class="hidden" onclick="switchTab('admin', 'Команда', this)">
+      <svg viewBox="0 0 24 24" class="nav-icon"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+      <span>Команда</span>
+    </button>
   </nav>
 
   <script src="app.js"></script>
