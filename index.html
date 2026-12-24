@@ -31,7 +31,8 @@
     </div>
     <div class="row" style="gap: 8px;">
       <button id="btn-notifs" class="icon-btn notif-btn hidden" onclick="openNotifModal()" title="Уведомления">
-        🔔<span id="notif-badge" class="notif-badge hidden">0</span>
+        <span id="notif-bell-icon" class="bell-icon">🔔</span>
+        <span id="notif-badge" class="notif-badge hidden">0</span>
       </button>
       <button class="icon-btn" onclick="toggleTheme()" title="Сменить тему">🌓</button>
       <button id="btn-refresh" class="icon-btn hidden" onclick="loadData()" title="Обновить">↻</button>
@@ -89,21 +90,29 @@
 
     <!-- Вкладка 2: Личная вкладка «Мои дела» -->
     <main id="tab-my" class="container tab-content">
-      <!-- Карточка статуса дежурства и дедлайнов на сегодня/завтра -->
       <div id="my-status-card" class="card" style="padding: 14px;"></div>
 
-      <!-- Переключатель разделов: Мои ДТП / Отказники -->
       <div class="row" style="gap: 8px; margin-bottom: 12px;">
         <button id="subtab-btn-dtp" style="flex: 1;" onclick="switchMySubtab('dtp')">Мои ДТП</button>
         <button id="subtab-btn-otkaz" class="secondary" style="flex: 1;" onclick="switchMySubtab('otkaz')">Отказники <span id="otkaz-badge-count"></span></button>
       </div>
 
-      <!-- Подраздел 2.1: Мои ДТП -->
+      <!-- Подраздел 2.1: Мои ДТП (компактный список с раскрытием + фильтр по Статусу истина) -->
       <div id="my-subtab-dtp">
+        <div class="row" style="gap: 8px; margin-bottom: 10px;">
+          <select id="my-dtp-status-filter" onchange="renderMyCabinet()" style="margin-bottom: 0; flex: 1;">
+            <option value="active_only" selected>Статус истина: Возбуждено / Продлено</option>
+            <option value="Возбуждено">Только: Возбуждено</option>
+            <option value="Продлено">Только: Продлено</option>
+            <option value="Окончено">Только: Окончено</option>
+            <option value="all">Все мои ДТП</option>
+          </select>
+          <button class="small" onclick="openCreateModal()" style="white-space: nowrap;">+ ДТП</button>
+        </div>
         <div id="my-dtp-list"></div>
       </div>
 
-      <!-- Подраздел 2.2: Отказники -->
+      <!-- Подраздел 2.2: Отказники (видны только владельцу) -->
       <div id="my-subtab-otkaz" class="hidden">
         <button style="width: 100%; margin-bottom: 12px;" onclick="openOtkazModal('')">+ Внести определение (Отказник)</button>
         <div id="my-otkaz-list"></div>
@@ -135,7 +144,6 @@
         <button class="small" onclick="openEventModal('')" style="white-space: nowrap;">+ Событие</button>
       </div>
 
-      <!-- Блок 1: Общий календарь событий (Занятия, Выходные, Важные события) -->
       <div class="card" style="padding: 12px;">
         <div class="row" style="justify-content: space-between; margin-bottom: 8px;">
           <div class="card-title" style="font-size: 15px;">📅 Общий календарь событий</div>
@@ -152,7 +160,6 @@
         <div id="cal-day-events" style="margin-top: 10px;"></div>
       </div>
 
-      <!-- Блок 2: Табель-график дежурств, отпусков и больничных по пользователям -->
       <div class="card" style="padding: 12px;">
         <div class="card-title" style="font-size: 15px; margin-bottom: 4px;">📊 График дежурств, отпусков и больничных</div>
         <div class="meta" style="font-size: 11.5px; margin-bottom: 8px;">
@@ -376,7 +383,7 @@
     </div>
   </div>
 
-  <!-- Нижняя навигация (5 вкладок) -->
+  <!-- Нижняя навигация -->
   <nav id="bottom-nav" class="bottom-nav hidden">
     <button id="nav-btn-tasks" class="active" onclick="switchTab('tasks', 'Все ДТП', this)">
       <svg viewBox="0 0 24 24" class="nav-icon"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zM7 7h10v2H7V7zm0 4h10v2H7v-2zm0 4h7v2H7v-2z"/></svg>
