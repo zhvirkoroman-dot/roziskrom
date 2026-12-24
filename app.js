@@ -6,18 +6,54 @@ let state = {
   users: [],
   tasks: [],
   schedule: [],
+  notifications: [],
   quickFilter: 'all',
   activeTab: 'tasks',
+  mySubtab: 'dtp',
   selectedCalDate: null
 };
 
-function esc(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
+// Помощник для безопасного создания DOM-элементов без HTML-строк
+function el(tag, props, children) {
+  const node = document.createElement(tag);
+  if (props) {
+    Object.keys(props).forEach(function(k) {
+      if (k === 'className') node.className = props[k];
+      else if (k === 'text') node.textContent = props[k];
+      else if (k === 'style') node.style.cssText = props[k];
+      else if (k.indexOf('on') === 0) node[k] = props[k];
+      else node.setAttribute(k, props[k]);
+    });
+  }
+  if (children) {
+    (Array.isArray(children) ? children : [children]).forEach(function(ch) {
+      if (ch === null || ch === undefined || ch === false) return;
+      if (typeof ch === 'string' || typeof ch === 'number') {
+        node.appendChild(document.createTextNode(String(ch)));
+      } else {
+        node.appendChild(ch);
+      }
+    });
+  }
+  return node;
+}
+
+function clearBox(id) {
+  const box = document.getElementById(id);
+  while (box.firstChild) box.removeChild(box.firstChild);
+  return box;
+}
+
+function isRussianHoliday(dateStr) {
+  const mmdd = dateStr.slice(5, 10);
+  const fixedHolidays = [
+    '01-01', '01-02', '01-03', '01-04', '01-05', '01-06', '01-07', '01-08',
+    '02-23', '03-08', '05-01', '05-09', '06-12', '11-04'
+  ];
+  if (fixedHolidays.indexOf(mmdd) !== -1) return true;
+  const d = new Date(dateStr + 'T00:00:00');
+  const day = d.getDay();
+  return day === 0 || day === 6;
 }
 
 function calculateKoapStatus(dtpDateStr, initDateStr, trueStatus) {
@@ -36,27 +72,15 @@ function calculateKoapStatus(dtpDateStr, initDateStr, trueStatus) {
   if (initDate && !isNaN(initDate)) {
     const plusOneMonth = new Date(initDate);
     plusOneMonth.setMonth(plusOneMonth.getMonth() + 1);
-    if (now > plusOneMonth) {
-      exceedsOneMonth = true;
-    }
+    if (now > plusOneMonth) exceedsOneMonth = true;
   }
 
   if (daysSinceDtp > 91) {
-    return {
-      status: 'Окончено',
-      exceeded: true,
-      reason: 'Свыше 91 дня (' + daysSinceDtp + ' дн.)'
-    };
+    return { status: 'Окончено', exceeded: true, reason: 'Свыше 91 дня (' + daysSinceDtp + ' дн.)' };
   }
-
   if (trueStatus === 'Окончено') {
-    return {
-      status: 'Окончено',
-      exceeded: false,
-      reason: 'Окончено по решению'
-    };
+    return { status: 'Окончено', exceeded: false, reason: 'Окончено по решению' };
   }
-
   if (trueStatus === 'Продлено') {
     return {
       status: 'Продлено',
@@ -64,7 +88,6 @@ function calculateKoapStatus(dtpDateStr, initDateStr, trueStatus) {
       reason: exceedsOneMonth ? 'Продлено (более 1 мес.)' : 'Продлено в срок'
     };
   }
-
   return {
     status: 'Возбуждено',
     exceeded: exceedsOneMonth,
@@ -72,49 +95,238 @@ function calculateKoapStatus(dtpDateStr, initDateStr, trueStatus) {
   };
 }
 
-function parseDtpRecord(t) {
+function parseRecord(t) {
   let meta = {};
   let cleanDesc = t.description || '';
   const marker = '|||DTP_META:';
-  if (cleanDesc.includes(marker)) {
+  if (cleanDesc.indexOf(marker) !== -1) {
     const parts = cleanDesc.split(marker);
     cleanDesc = parts[0].trim();
-    try {
-      meta = JSON.parse(parts[1]);
-    } catch (e) {}
+    try { meta = JSON.parse(parts[1]); } catch (e) {}
+  }
+
+  if (meta.recordType === 'otkaz' || String(t.project) === '__OTKAZ__') {
+    return Object.assign({}, t, {
+      isOtkaz: true,
+      otkazNum: meta.otkazNum || t.title || '',
+      issueDate: meta.issueDate || '',
+      forceDate: meta.forceDate || (t.deadline ? String(t.deadline).slice(0, 10) : ''),
+      cleanDesc: cleanDesc
+    });
   }
 
   const dtpNum = meta.dtpNum || t.title || 'Без номера';
   const place = meta.place || t.project || 'Не указано';
   const dtpDate = meta.dtpDate || (t.deadline ? String(t.deadline).slice(0, 10) : '');
   const initDate = meta.initDate || dtpDate;
-
   const legacyMap = { new: 'Возбуждено', in_progress: 'Продлено', done: 'Окончено' };
   const trueStatus = meta.trueStatus || legacyMap[t.status] || t.status || 'Возбуждено';
+  const curStatus = meta.curStatus || 'Не назначено';
+  const mechanism = meta.mechanism || 'Отказ';
   const koap = calculateKoapStatus(dtpDate, initDate, trueStatus);
 
-  return {
-    ...t,
-    dtpNum,
-    place,
-    dtpDate,
-    initDate,
-    trueStatus,
+  return Object.assign({}, t, {
+    isOtkaz: false,
+    dtpNum: dtpNum,
+    place: place,
+    dtpDate: dtpDate,
+    initDate: initDate,
+    trueStatus: trueStatus,
+    curStatus: curStatus,
+    mechanism: mechanism,
     koapStatus: koap.status,
     koapExceeded: koap.exceeded,
     koapReason: koap.reason,
-    cleanDesc
-  };
+    cleanDesc: cleanDesc
+  });
+}
+
+function getAllDtp() {
+  return state.tasks.map(parseRecord).filter(function(r) { return !r.isOtkaz; });
+}
+
+function getAllOtkaz() {
+  return state.tasks.map(parseRecord).filter(function(r) { return r.isOtkaz; });
+}
+
+function checkAllNotifications() {
+  if (!state.currentUser) return;
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const todayStr = new Date().toISOString().slice(0, 10);
+
+  const isAdmin = state.currentUser.role === 'admin';
+  const alerts = [];
+
+  getAllDtp().forEach(function(t) {
+    if (!isAdmin && String(t.assignee_id) !== String(state.vkId)) return;
+    if (t.trueStatus === 'Окончено') return;
+
+    const assignee = state.users.find(function(u) { return String(u.vk_id) === String(t.assignee_id); });
+    const inspectorName = assignee ? assignee.full_name : t.assignee_id;
+
+    if (t.trueStatus === 'Возбуждено' && t.initDate) {
+      const initDate = new Date(String(t.initDate).slice(0, 10) + 'T00:00:00');
+      if (!isNaN(initDate)) {
+        const limit = new Date(initDate);
+        limit.setMonth(limit.getMonth() + 1);
+        const daysLeft = Math.round((limit - now) / (1000 * 60 * 60 * 24));
+
+        if (daysLeft === 1 || daysLeft === 0) {
+          alerts.push({
+            type: 'dtp',
+            id: t.task_id,
+            urgent: false,
+            title: 'ДТП № ' + t.dtpNum + ' — требуется продление',
+            text: (daysLeft === 1 ? 'Завтра истекает 1 месяц' : 'Сегодня истекает 1 месяц') + ' с возбуждения (' + t.initDate + ').',
+            inspector: inspectorName
+          });
+        } else if (daysLeft < 0) {
+          alerts.push({
+            type: 'dtp',
+            id: t.task_id,
+            urgent: true,
+            title: 'ДТП № ' + t.dtpNum + ' — просрочено продление!',
+            text: 'Превышен 1 месяц с возбуждения на ' + Math.abs(daysLeft) + ' дн.',
+            inspector: inspectorName
+          });
+        }
+      }
+    }
+
+    if (t.dtpDate) {
+      const dtpDate = new Date(String(t.dtpDate).slice(0, 10) + 'T00:00:00');
+      if (!isNaN(dtpDate)) {
+        const daysPassed = Math.floor((now - dtpDate) / (1000 * 60 * 60 * 24));
+        const daysTo91 = 91 - daysPassed;
+
+        if (daysTo91 === 1 || daysTo91 === 0) {
+          alerts.push({
+            type: 'dtp',
+            id: t.task_id,
+            urgent: false,
+            title: 'ДТП № ' + t.dtpNum + ' — истекает 91 день',
+            text: (daysTo91 === 1 ? 'Завтра наступает 91-й день' : 'Сегодня 91-й день') + ' с даты ДТП (' + t.dtpDate + ').',
+            inspector: inspectorName
+          });
+        } else if (daysTo91 < 0) {
+          alerts.push({
+            type: 'dtp',
+            id: t.task_id,
+            urgent: true,
+            title: 'ДТП № ' + t.dtpNum + ' — превышен 91 день!',
+            text: 'Прошло ' + daysPassed + ' дн. с даты ДТП.',
+            inspector: inspectorName
+          });
+        }
+      }
+    }
+  });
+
+  getAllOtkaz().forEach(function(o) {
+    if (String(o.assignee_id) !== String(state.vkId)) return;
+    if (o.forceDate && todayStr >= o.forceDate) {
+      alerts.push({
+        type: 'otkaz',
+        id: o.task_id,
+        urgent: true,
+        title: 'Отказник № ' + o.otkazNum + ' вступил в силу!',
+        text: 'Дата вступления в законную силу: ' + o.forceDate + ' (вынесено ' + o.issueDate + ').',
+        inspector: state.currentUser.full_name
+      });
+    }
+  });
+
+  alerts.sort(function(a, b) { return (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0); });
+  state.notifications = alerts;
+
+  const badge = document.getElementById('notif-badge');
+  if (alerts.length > 0) {
+    badge.textContent = alerts.length;
+    badge.classList.remove('hidden');
+  } else {
+    badge.classList.add('hidden');
+  }
+
+  if ('setAppBadge' in navigator) {
+    if (alerts.length > 0) navigator.setAppBadge(alerts.length).catch(function() {});
+    else navigator.clearAppBadge().catch(function() {});
+  }
+
+  sendDailySystemNotification(alerts);
+}
+
+function sendDailySystemNotification(alerts) {
+  if (!alerts.length || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const todayKey = 'notif_sent_' + new Date().toISOString().slice(0, 10) + '_' + state.vkId;
+  if (localStorage.getItem(todayKey)) return;
+
+  try {
+    new Notification('Мой розыск — напоминание', {
+      body: alerts[0].title + ': ' + alerts[0].text,
+      icon: './icon.png'
+    });
+    localStorage.setItem(todayKey, '1');
+  } catch (e) {}
+}
+
+function requestNotifPermission() {
+  if (!('Notification' in window)) return alert('Браузер не поддерживает пуш-уведомления.');
+  Notification.requestPermission().then(function(perm) {
+    updateNotifPermBox();
+    if (perm === 'granted') alert('Уведомления включены!');
+  });
+}
+
+function updateNotifPermBox() {
+  const box = document.getElementById('notif-perm-box');
+  if (!('Notification' in window) || Notification.permission === 'granted') box.classList.add('hidden');
+  else box.classList.remove('hidden');
+}
+
+function openNotifModal() {
+  updateNotifPermBox();
+  const isAdmin = state.currentUser && state.currentUser.role === 'admin';
+  const container = clearBox('notif-list');
+
+  if (!state.notifications.length) {
+    container.appendChild(el('div', { className: 'meta', style: 'text-align:center; padding:24px;', text: '✅ Срочных уведомлений нет' }));
+  } else {
+    state.notifications.forEach(function(n) {
+      const item = el('div', {
+        className: 'notif-item' + (n.urgent ? ' urgent' : ''),
+        onclick: function() {
+          closeNotifModal();
+          if (n.type === 'otkaz') {
+            switchTab('my', 'Мои дела', document.getElementById('nav-btn-my'));
+            switchMySubtab('otkaz');
+          } else {
+            openEditModal(n.id);
+          }
+        }
+      }, [
+        el('div', { style: 'font-weight:700; font-size:14px; margin-bottom:3px;', text: (n.urgent ? '🚨 ' : '⏳ ') + n.title }),
+        el('div', { style: 'font-size:13px; margin-bottom:4px;', text: n.text }),
+        (isAdmin && n.type === 'dtp') ? el('div', { className: 'meta', style: 'font-size:11.5px;', text: 'Инспектор: ' + n.inspector }) : null
+      ]);
+      container.appendChild(item);
+    });
+  }
+  document.getElementById('notif-modal').classList.remove('hidden');
+}
+
+function closeNotifModal() {
+  document.getElementById('notif-modal').classList.add('hidden');
 }
 
 function previewKoapStatus() {
-  const dtpDate = document.getElementById('t-dtp-date').value;
-  const initDate = document.getElementById('t-init-date').value;
-  const trueStatus = document.getElementById('t-true-status').value;
-
-  const koap = calculateKoapStatus(dtpDate, initDate, trueStatus);
+  const koap = calculateKoapStatus(
+    document.getElementById('t-dtp-date').value,
+    document.getElementById('t-init-date').value,
+    document.getElementById('t-true-status').value
+  );
   const box = document.getElementById('t-koap-preview');
-  box.innerText = koap.status;
+  box.textContent = koap.status;
   box.classList.toggle('exceeded', koap.exceeded);
 }
 
@@ -135,7 +347,7 @@ async function init() {
     state.vkId = savedUserId;
     await loadData();
   } else {
-    showLoginScreen();
+    showLoginScreen('');
   }
 }
 
@@ -145,7 +357,7 @@ function setupSwipeNavigation() {
 
   const wrapper = document.getElementById('swipe-wrapper');
   wrapper.addEventListener('touchstart', function(e) {
-    if (e.target.closest('.stories-bar') || e.target.closest('.chips-row')) {
+    if (e.target.closest('.stories-bar') || e.target.closest('.chips-row') || e.target.closest('.roster-wrap')) {
       touchStartX = 0;
       return;
     }
@@ -161,6 +373,7 @@ function setupSwipeNavigation() {
     if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
       const tabs = [
         { id: 'tasks', title: 'Все ДТП', btnId: 'nav-btn-tasks' },
+        { id: 'my', title: 'Мои дела', btnId: 'nav-btn-my' },
         { id: 'workload', title: 'Нагрузка', btnId: 'nav-btn-workload' },
         { id: 'schedule', title: 'Календарь', btnId: 'nav-btn-schedule' }
       ];
@@ -179,20 +392,6 @@ function setupSwipeNavigation() {
     }
     touchStartX = 0;
   }, { passive: true });
-
-  const sheet = document.getElementById('modal-sheet');
-  let sheetStartY = 0;
-  sheet.addEventListener('touchstart', function(e) {
-    if (sheet.scrollTop === 0) sheetStartY = e.changedTouches[0].screenY;
-    else sheetStartY = 0;
-  }, { passive: true });
-
-  sheet.addEventListener('touchend', function(e) {
-    if (sheetStartY && e.changedTouches[0].screenY - sheetStartY > 90) {
-      closeModal();
-    }
-    sheetStartY = 0;
-  }, { passive: true });
 }
 
 function toggleTheme() {
@@ -203,15 +402,16 @@ function toggleTheme() {
 function showLoginScreen(errorMsg) {
   document.getElementById('login-screen').classList.remove('hidden');
   document.getElementById('bottom-nav').classList.add('hidden');
+  document.getElementById('btn-notifs').classList.add('hidden');
   document.getElementById('btn-refresh').classList.add('hidden');
   document.getElementById('btn-open-modal').classList.add('hidden');
   document.getElementById('btn-logout').classList.add('hidden');
-  document.getElementById('header-title').innerText = 'Мой розыск';
-  document.querySelectorAll('.tab-content').forEach(function(el) { el.classList.remove('active'); });
+  document.getElementById('header-title').textContent = 'Мой розыск';
+  document.querySelectorAll('.tab-content').forEach(function(node) { node.classList.remove('active'); });
 
   const errEl = document.getElementById('login-error');
   if (errorMsg) {
-    errEl.innerText = errorMsg;
+    errEl.textContent = errorMsg;
     errEl.classList.remove('hidden');
   } else {
     errEl.classList.add('hidden');
@@ -257,6 +457,7 @@ async function loadData() {
     state.schedule = data.schedule;
 
     document.getElementById('bottom-nav').classList.remove('hidden');
+    document.getElementById('btn-notifs').classList.remove('hidden');
     document.getElementById('btn-refresh').classList.remove('hidden');
     document.getElementById('btn-open-modal').classList.remove('hidden');
     document.getElementById('btn-logout').classList.remove('hidden');
@@ -267,18 +468,18 @@ async function loadData() {
 
     if (state.currentUser.role === 'admin') {
       document.getElementById('nav-admin').classList.remove('hidden');
-      document.getElementById('sched-user-wrap').classList.remove('hidden');
     } else {
       document.getElementById('nav-admin').classList.add('hidden');
-      document.getElementById('sched-user-wrap').classList.add('hidden');
     }
 
     populateUserSelects();
     renderStories();
     renderTasks();
+    renderMyCabinet();
     renderWorkload();
     renderSchedule();
     renderTeam();
+    checkAllNotifications();
   } catch (err) {
     alert('Ошибка соединения с таблицей: ' + err.message);
   }
@@ -308,37 +509,37 @@ function getInitials(name) {
   const parts = name.trim().split(/\s+/);
   return parts.length > 1 ? (parts[0][0] + parts[1][0]).toUpperCase() : name.slice(0, 2).toUpperCase();
 }
-
 function renderStories() {
   const today = new Date().toISOString().slice(0, 10);
   const selectedUser = document.getElementById('filter-user').value;
-  const icons = { duty: '🚓', training: '📚', sick: '🏥', day_off: '🏥', vacation: '🌴' };
+  const icons = { duty: '🚓', training: '📚', sick: '🏥', day_off: '⚪', vacation: '🌴', important: '⭐' };
+  const bar = clearBox('stories-bar');
 
-  let html = '<div class="story-item" onclick="filterByStory(\'\')">' +
-    '<div class="story-ring ' + (!selectedUser ? 'active-filter' : '') + '">' +
-      '<div class="story-avatar">Все</div>' +
-    '</div>' +
-    '<div class="story-name">Все</div>' +
-  '</div>';
+  bar.appendChild(el('div', { className: 'story-item', onclick: function() { filterByStory(''); } }, [
+    el('div', { className: 'story-ring' + (!selectedUser ? ' active-filter' : '') }, [
+      el('div', { className: 'story-avatar', text: 'Все' })
+    ]),
+    el('div', { className: 'story-name', text: 'Все' })
+  ]));
 
-  html += state.users.map(function(u) {
+  state.users.forEach(function(u) {
     const todayEvent = state.schedule.find(function(s) {
       return String(s.vk_id) === String(u.vk_id) && String(s.date).slice(0, 10) === today;
     });
     const isDuty = todayEvent && todayEvent.type === 'duty';
     const isSelected = String(selectedUser) === String(u.vk_id);
     const ringClass = isSelected ? 'active-filter' : (isDuty ? 'duty' : '');
-    const badgeHtml = todayEvent ? '<span class="story-badge">' + (icons[todayEvent.type] || '') + '</span>' : '';
 
-    return '<div class="story-item" onclick="filterByStory(\'' + esc(u.vk_id) + '\')">' +
-      '<div class="story-ring ' + ringClass + '">' +
-        '<div class="story-avatar">' + esc(getInitials(u.full_name)) + badgeHtml + '</div>' +
-      '</div>' +
-      '<div class="story-name">' + esc(u.full_name.split(' ')[0]) + '</div>' +
-    '</div>';
-  }).join('');
-
-  document.getElementById('stories-bar').innerHTML = html;
+    bar.appendChild(el('div', { className: 'story-item', onclick: function() { filterByStory(u.vk_id); } }, [
+      el('div', { className: 'story-ring ' + ringClass }, [
+        el('div', { className: 'story-avatar' }, [
+          getInitials(u.full_name),
+          todayEvent ? el('span', { className: 'story-badge', text: icons[todayEvent.type] || '' }) : null
+        ])
+      ]),
+      el('div', { className: 'story-name', text: u.full_name.split(' ')[0] })
+    ]));
+  });
 }
 
 function filterByStory(userId) {
@@ -349,19 +550,21 @@ function filterByStory(userId) {
 }
 
 function populateUserSelects() {
-  const options = state.users.map(function(u) {
-    return '<option value="' + esc(u.vk_id) + '">' + esc(u.full_name) + '</option>';
-  }).join('');
-  document.getElementById('filter-user').innerHTML = '<option value="">Все инспекторы</option>' + options;
-  document.getElementById('filter-sched-user').innerHTML = '<option value="">Все инспекторы</option>' + options;
-  document.getElementById('t-assignee').innerHTML = options;
-  document.getElementById('s-user').innerHTML = options;
+  ['filter-user', 't-assignee', 's-user'].forEach(function(selId) {
+    const sel = clearBox(selId);
+    if (selId === 'filter-user') {
+      sel.appendChild(el('option', { value: '', text: 'Все инспекторы' }));
+    }
+    state.users.forEach(function(u) {
+      sel.appendChild(el('option', { value: u.vk_id, text: u.full_name }));
+    });
+  });
 }
 
-function setQuickFilter(type, el) {
+function setQuickFilter(type, btn) {
   state.quickFilter = type;
   document.querySelectorAll('.chip').forEach(function(c) { c.classList.remove('active'); });
-  el.classList.add('active');
+  btn.classList.add('active');
   renderTasks();
 }
 
@@ -370,9 +573,7 @@ function renderTasks() {
   const fUser = document.getElementById('filter-user').value;
   const fStatus = document.getElementById('filter-status').value;
 
-  const parsedTasks = state.tasks.map(parseDtpRecord);
-
-  const filtered = parsedTasks.filter(function(t) {
+  const filtered = getAllDtp().filter(function(t) {
     const assignee = state.users.find(function(u) { return String(u.vk_id) === String(t.assignee_id); });
     const inspectorName = assignee ? assignee.full_name.toLowerCase() : '';
 
@@ -380,7 +581,7 @@ function renderTasks() {
     if (state.quickFilter === 'overdue' && !t.koapExceeded) return false;
     if (state.quickFilter === 'extended' && t.koapStatus !== 'Продлено') return false;
 
-    const matchText = (t.dtpNum + ' ' + t.place + ' ' + t.cleanDesc + ' ' + inspectorName).toLowerCase().includes(query);
+    const matchText = (t.dtpNum + ' ' + t.place + ' ' + t.cleanDesc + ' ' + inspectorName).toLowerCase().indexOf(query) !== -1;
     const matchUser = !fUser || String(t.assignee_id) === fUser;
 
     let matchStatus = true;
@@ -390,69 +591,78 @@ function renderTasks() {
     return matchText && matchUser && matchStatus;
   });
 
-  const container = document.getElementById('tasks-list');
+  const container = clearBox('tasks-list');
   if (!filtered.length) {
-    container.innerHTML = '<div class="card meta" style="text-align:center; padding: 28px;">Материалы ДТП не найдены</div>';
+    container.appendChild(el('div', { className: 'card meta', style: 'text-align:center; padding:28px;', text: 'Материалы ДТП не найдены' }));
     return;
   }
 
-  container.innerHTML = filtered.slice().reverse().map(function(t) {
+  filtered.slice().reverse().forEach(function(t) {
     const assignee = state.users.find(function(u) { return String(u.vk_id) === String(t.assignee_id); });
     const inspectorName = assignee ? assignee.full_name : t.assignee_id;
 
-    return '<div class="card">' +
-      '<div class="post-header">' +
-        '<div class="post-author">' +
-          '<div class="post-avatar">' + esc(getInitials(inspectorName)) + '</div>' +
-          '<div>' +
-            '<div class="card-title">ДТП № ' + esc(t.dtpNum) + '</div>' +
-            '<div class="meta">Инспектор: <b>' + esc(inspectorName) + '</b></div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="row" style="gap: 6px;">' +
-          '<span class="koap-badge ' + (t.koapExceeded ? 'exceeded' : '') + '" title="' + esc(t.koapReason) + '">' + esc(t.koapStatus) + '</span>' +
-          '<button class="icon-btn" onclick="openEditModal(\'' + esc(t.task_id) + '\')" title="Редактировать">✎</button>' +
-        '</div>' +
-      '</div>' +
-      '<div class="dtp-grid">' +
-        '<div style="grid-column: span 2;">' +
-          '<div class="dtp-field-label">Место ДТП</div>' +
-          '<div class="dtp-field-val">📍 ' + esc(t.place) + '</div>' +
-        '</div>' +
-        '<div>' +
-          '<div class="dtp-field-label">Дата ДТП</div>' +
-          '<div class="dtp-field-val">📅 ' + esc(t.dtpDate || '—') + '</div>' +
-        '</div>' +
-        '<div>' +
-          '<div class="dtp-field-label">Дата возбуждения</div>' +
-          '<div class="dtp-field-val">📂 ' + esc(t.initDate || '—') + '</div>' +
-        '</div>' +
-      '</div>' +
-      (t.cleanDesc ? '<p style="font-size:14px; margin: 6px 0 10px 0; white-space: pre-line;">' + esc(t.cleanDesc) + '</p>' : '') +
-      (t.link ? '<div style="margin-bottom:10px;"><a href="' + esc(t.link) + '" target="_blank" style="font-size:13px; color:var(--accent); text-decoration:none; font-weight:600;">📎 Открыть фото / схему ДТП ↗</a></div>' : '') +
-      '<div style="margin-top: 8px;">' +
-        '<label>Статус истина (выбирает инспектор):</label>' +
-        '<select onchange="updateTrueStatus(\'' + esc(t.task_id) + '\', this.value)" style="margin-bottom:0; padding:8px 10px; font-weight:600;">' +
-          '<option value="Возбуждено" ' + (t.trueStatus === 'Возбуждено' ? 'selected' : '') + '>Возбуждено</option>' +
-          '<option value="Продлено" ' + (t.trueStatus === 'Продлено' ? 'selected' : '') + '>Продлено</option>' +
-          '<option value="Окончено" ' + (t.trueStatus === 'Окончено' ? 'selected' : '') + '>Окончено</option>' +
-        '</select>' +
-      '</div>' +
-    '</div>';
-  }).join('');
+    const statusSel = el('select', {
+      style: 'margin-bottom:0; padding:8px 10px; font-weight:600;',
+      onchange: function() { updateDtpQuickField(t.task_id, 'trueStatus', this.value); }
+    }, ['Возбуждено', 'Продлено', 'Окончено'].map(function(st) {
+      const opt = el('option', { value: st, text: st });
+      if (t.trueStatus === st) opt.selected = true;
+      return opt;
+    }));
+
+    container.appendChild(el('div', { className: 'card' }, [
+      el('div', { className: 'post-header' }, [
+        el('div', { className: 'post-author' }, [
+          el('div', { className: 'post-avatar', text: getInitials(inspectorName) }),
+          el('div', null, [
+            el('div', { className: 'card-title', text: 'ДТП № ' + t.dtpNum }),
+            el('div', { className: 'meta', text: 'Инспектор: ' + inspectorName })
+          ])
+        ]),
+        el('div', { className: 'row', style: 'gap:6px;' }, [
+          el('span', { className: 'koap-badge' + (t.koapExceeded ? ' exceeded' : ''), title: t.koapReason, text: t.koapStatus }),
+          el('button', { className: 'icon-btn', title: 'Редактировать', text: '✎', onclick: function() { openEditModal(t.task_id); } })
+        ])
+      ]),
+      el('div', { className: 'dtp-grid' }, [
+        el('div', { style: 'grid-column: span 2;' }, [
+          el('div', { className: 'dtp-field-label', text: 'Место ДТП' }),
+          el('div', { className: 'dtp-field-val', text: '📍 ' + t.place })
+        ]),
+        el('div', null, [
+          el('div', { className: 'dtp-field-label', text: 'Дата ДТП' }),
+          el('div', { className: 'dtp-field-val', text: '📅 ' + (t.dtpDate || '—') })
+        ]),
+        el('div', null, [
+          el('div', { className: 'dtp-field-label', text: 'Дата возбуждения' }),
+          el('div', { className: 'dtp-field-val', text: '📂 ' + (t.initDate || '—') })
+        ])
+      ]),
+      t.cleanDesc ? el('p', { style: 'font-size:14px; margin:6px 0 10px 0; white-space:pre-line;', text: t.cleanDesc }) : null,
+      t.link ? el('div', { style: 'margin-bottom:10px;' }, [
+        el('a', { href: t.link, target: '_blank', style: 'font-size:13px; color:var(--accent); text-decoration:none; font-weight:600;', text: '📎 Открыть фото / схему ДТП ↗' })
+      ]) : null,
+      el('div', { style: 'margin-top:8px;' }, [
+        el('label', { text: 'Статус истина (выбирает инспектор):' }),
+        statusSel
+      ])
+    ]));
+  });
 }
 
-function updateTrueStatus(taskId, newTrueStatus) {
+function updateDtpQuickField(taskId, fieldName, newValue) {
   const raw = state.tasks.find(function(item) { return String(item.task_id) === String(taskId); });
   if (!raw) return;
-  const parsed = parseDtpRecord(raw);
+  const parsed = parseRecord(raw);
 
   const metaObj = {
     dtpNum: parsed.dtpNum,
     place: parsed.place,
     dtpDate: parsed.dtpDate,
     initDate: parsed.initDate,
-    trueStatus: newTrueStatus
+    trueStatus: fieldName === 'trueStatus' ? newValue : parsed.trueStatus,
+    curStatus: fieldName === 'curStatus' ? newValue : parsed.curStatus,
+    mechanism: fieldName === 'mechanism' ? newValue : parsed.mechanism
   };
 
   const fullDescription = (parsed.cleanDesc + '\n|||DTP_META:' + JSON.stringify(metaObj)).trim();
@@ -460,7 +670,7 @@ function updateTrueStatus(taskId, newTrueStatus) {
   postAPI({
     action: 'update_task',
     task_id: taskId,
-    status: newTrueStatus,
+    status: metaObj.trueStatus,
     data: {
       title: parsed.dtpNum,
       assignee_id: parsed.assignee_id,
@@ -473,6 +683,243 @@ function updateTrueStatus(taskId, newTrueStatus) {
   });
 }
 
+function switchMySubtab(sub) {
+  state.mySubtab = sub;
+  document.getElementById('my-subtab-dtp').classList.toggle('hidden', sub !== 'dtp');
+  document.getElementById('my-subtab-otkaz').classList.toggle('hidden', sub !== 'otkaz');
+  document.getElementById('subtab-btn-dtp').classList.toggle('secondary', sub !== 'dtp');
+  document.getElementById('subtab-btn-otkaz').classList.toggle('secondary', sub !== 'otkaz');
+}
+
+function renderMyCabinet() {
+  if (!state.currentUser) return;
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const todayStr = now.toISOString().slice(0, 10);
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const tomorrowStr = tomorrow.toISOString().slice(0, 10);
+
+  const mySchedule = state.schedule.filter(function(s) { return String(s.vk_id) === String(state.vkId); });
+  const isDutyToday = mySchedule.some(function(s) { return s.type === 'duty' && String(s.date).slice(0, 10) === todayStr; });
+  const isDutyTomorrow = mySchedule.some(function(s) { return s.type === 'duty' && String(s.date).slice(0, 10) === tomorrowStr; });
+
+  const upcomingDuties = mySchedule
+    .filter(function(s) { return s.type === 'duty' && String(s.date).slice(0, 10) >= todayStr; })
+    .sort(function(a, b) { return String(a.date).localeCompare(String(b.date)); });
+
+  let dutyBadge;
+  if (isDutyToday) {
+    dutyBadge = el('span', { className: 'badge type-duty', style: 'font-size:12px; padding:5px 10px;', text: '🚓 Сегодня на дежурстве!' });
+  } else if (isDutyTomorrow) {
+    dutyBadge = el('span', { className: 'badge type-sick', style: 'font-size:12px; padding:5px 10px;', text: '🚓 Завтра дежурство (' + tomorrowStr + ')' });
+  } else if (upcomingDuties.length > 0) {
+    dutyBadge = el('span', { className: 'badge type-duty', text: '🚓 Ближайшее дежурство: ' + String(upcomingDuties[0].date).slice(0, 10) });
+  } else {
+    dutyBadge = el('span', { className: 'tag', text: 'Дежурств не назначено' });
+  }
+
+  const myDtp = getAllDtp().filter(function(t) { return String(t.assignee_id) === String(state.vkId); });
+  const myOtkaz = getAllOtkaz().filter(function(o) { return String(o.assignee_id) === String(state.vkId); });
+
+  const nearDeadlines = [];
+  myDtp.forEach(function(t) {
+    if (t.trueStatus === 'Окончено') return;
+    if (t.trueStatus === 'Возбуждено' && t.initDate) {
+      const limit = new Date(String(t.initDate).slice(0, 10) + 'T00:00:00');
+      limit.setMonth(limit.getMonth() + 1);
+      const limitStr = limit.toISOString().slice(0, 10);
+      if (limitStr === todayStr) nearDeadlines.push('Сегодня истекает 1 мес. по ДТП № ' + t.dtpNum);
+      else if (limitStr === tomorrowStr) nearDeadlines.push('Завтра истекает 1 мес. по ДТП № ' + t.dtpNum);
+    }
+    if (t.dtpDate) {
+      const d91 = new Date(String(t.dtpDate).slice(0, 10) + 'T00:00:00');
+      d91.setDate(d91.getDate() + 91);
+      const d91Str = d91.toISOString().slice(0, 10);
+      if (d91Str === todayStr) nearDeadlines.push('Сегодня 91-й день по ДТП № ' + t.dtpNum);
+      else if (d91Str === tomorrowStr) nearDeadlines.push('Завтра 91-й день по ДТП № ' + t.dtpNum);
+    }
+  });
+
+  myOtkaz.forEach(function(o) {
+    if (o.forceDate === todayStr) nearDeadlines.push('Сегодня вступает в силу Отказник № ' + o.otkazNum);
+    else if (o.forceDate === tomorrowStr) nearDeadlines.push('Завтра вступает в силу Отказник № ' + o.otkazNum);
+  });
+
+  const statusCard = clearBox('my-status-card');
+  statusCard.appendChild(el('div', { className: 'row', style: 'justify-content:space-between; flex-wrap:wrap; gap:8px;' }, [
+    el('div', { className: 'post-author' }, [
+      el('div', { className: 'post-avatar', text: getInitials(state.currentUser.full_name) }),
+      el('div', null, [
+        el('div', { className: 'card-title', text: state.currentUser.full_name }),
+        el('div', { className: 'meta', text: 'Материалов ДТП: ' + myDtp.length + ' • Отказников: ' + myOtkaz.length })
+      ])
+    ]),
+    dutyBadge
+  ]));
+
+  if (nearDeadlines.length > 0) {
+    const box = el('div', { style: 'margin-top:10px; padding:8px 10px; border-radius:10px; background:var(--danger-bg); color:var(--danger); font-size:12.5px; font-weight:600;' });
+    box.appendChild(el('div', { text: '⏰ Дедлайны на сегодня и завтра:' }));
+    nearDeadlines.forEach(function(line) {
+      box.appendChild(el('div', { text: '• ' + line }));
+    });
+    statusCard.appendChild(box);
+  } else {
+    statusCard.appendChild(el('div', { className: 'meta', style: 'margin-top:8px; font-size:12px;', text: '✅ Дедлайнов на сегодня и завтра нет' }));
+  }
+
+  const dtpContainer = clearBox('my-dtp-list');
+  if (!myDtp.length) {
+    dtpContainer.appendChild(el('div', { className: 'card meta', style: 'text-align:center; padding:24px;', text: 'У вас пока нет закреплённых материалов ДТП' }));
+  } else {
+    myDtp.slice().reverse().forEach(function(t) {
+      const curSel = el('select', {
+        style: 'margin-bottom:0; padding:7px 8px; font-weight:600;',
+        onchange: function() { updateDtpQuickField(t.task_id, 'curStatus', this.value); }
+      }, ['Не назначено', 'Судебный', 'Глухарь'].map(function(v) {
+        const opt = el('option', { value: v, text: v });
+        if (t.curStatus === v) opt.selected = true;
+        return opt;
+      }));
+
+      const mechSel = el('select', {
+        style: 'margin-bottom:0; padding:7px 8px; font-weight:600;',
+        onchange: function() { updateDtpQuickField(t.task_id, 'mechanism', this.value); }
+      }, ['Отказ', 'Протокол'].map(function(v) {
+        const opt = el('option', { value: v, text: v });
+        if (t.mechanism === v) opt.selected = true;
+        return opt;
+      }));
+
+      dtpContainer.appendChild(el('div', { className: 'card' }, [
+        el('div', { className: 'post-header' }, [
+          el('div', null, [
+            el('div', { className: 'card-title', text: 'ДТП № ' + t.dtpNum }),
+            el('div', { className: 'meta', text: '📍 ' + t.place })
+          ]),
+          el('div', { className: 'row', style: 'gap:6px;' }, [
+            el('span', { className: 'koap-badge' + (t.koapExceeded ? ' exceeded' : ''), text: t.koapStatus }),
+            el('button', { className: 'icon-btn', title: 'Редактировать', text: '✎', onclick: function() { openEditModal(t.task_id); } })
+          ])
+        ]),
+        el('div', { className: 'dtp-grid' }, [
+          el('div', null, [el('div', { className: 'dtp-field-label', text: 'Дата ДТП' }), el('div', { className: 'dtp-field-val', text: t.dtpDate || '—' })]),
+          el('div', null, [el('div', { className: 'dtp-field-label', text: 'Возбуждено' }), el('div', { className: 'dtp-field-val', text: t.initDate || '—' })])
+        ]),
+        el('div', { className: 'row', style: 'gap:8px; margin-top:6px;' }, [
+          el('div', { style: 'flex:1;' }, [el('label', { text: 'Текущий статус' }), curSel]),
+          el('div', { style: 'flex:1;' }, [el('label', { text: 'Механизм' }), mechSel])
+        ])
+      ]));
+    });
+  }
+
+  const activeOtkazCount = myOtkaz.filter(function(o) { return o.forceDate && todayStr >= o.forceDate; }).length;
+  document.getElementById('otkaz-badge-count').textContent = activeOtkazCount > 0 ? '(' + activeOtkazCount + ' в силе)' : '';
+
+  const otkazContainer = clearBox('my-otkaz-list');
+  if (!myOtkaz.length) {
+    otkazContainer.appendChild(el('div', { className: 'card meta', style: 'text-align:center; padding:24px;', text: 'Раздел «Отказники» пуст' }));
+  } else {
+    myOtkaz.slice().reverse().forEach(function(o) {
+      const inForce = o.forceDate && todayStr >= o.forceDate;
+      otkazContainer.appendChild(el('div', { className: 'card' + (inForce ? ' urgent-border' : '') }, [
+        el('div', { className: 'post-header', style: 'margin-bottom:6px;' }, [
+          el('div', null, [
+            el('div', { className: 'card-title', text: 'Определение № ' + o.otkazNum }),
+            el('div', {
+              className: 'meta',
+              style: inForce ? 'color:var(--danger); font-weight:700;' : '',
+              text: inForce ? '🚨 Вступило в законную силу!' : 'Ожидает вступления в силу'
+            })
+          ]),
+          el('button', { className: 'icon-btn', title: 'Редактировать', text: '✎', onclick: function() { openOtkazModal(o.task_id); } })
+        ]),
+        el('div', { className: 'dtp-grid' }, [
+          el('div', null, [el('div', { className: 'dtp-field-label', text: 'Дата вынесения' }), el('div', { className: 'dtp-field-val', text: o.issueDate || '—' })]),
+          el('div', null, [
+            el('div', { className: 'dtp-field-label', text: 'Вступление в силу' }),
+            el('div', { className: 'dtp-field-val', style: inForce ? 'color:var(--danger);' : '', text: o.forceDate || '—' })
+          ])
+        ]),
+        o.cleanDesc ? el('div', { className: 'meta', text: o.cleanDesc }) : null
+      ]));
+    });
+  }
+}
+
+function openOtkazModal(otkazId) {
+  document.getElementById('o-id').value = otkazId || '';
+  if (otkazId) {
+    const raw = state.tasks.find(function(item) { return String(item.task_id) === String(otkazId); });
+    const o = parseRecord(raw);
+    document.getElementById('o-num').value = o.otkazNum;
+    document.getElementById('o-issue-date').value = o.issueDate;
+    document.getElementById('o-force-date').value = o.forceDate;
+    document.getElementById('o-note').value = o.cleanDesc || '';
+    document.getElementById('o-delete-btn').classList.remove('hidden');
+  } else {
+    document.getElementById('o-num').value = '';
+    const today = new Date().toISOString().slice(0, 10);
+    document.getElementById('o-issue-date').value = today;
+    autoFillOtkazForceDate();
+    document.getElementById('o-note').value = '';
+    document.getElementById('o-delete-btn').classList.add('hidden');
+  }
+  document.getElementById('otkaz-modal').classList.remove('hidden');
+}
+
+function autoFillOtkazForceDate() {
+  const issueVal = document.getElementById('o-issue-date').value;
+  if (!issueVal) return;
+  const d = new Date(issueVal + 'T00:00:00');
+  d.setDate(d.getDate() + 10);
+  document.getElementById('o-force-date').value = d.toISOString().slice(0, 10);
+}
+
+function closeOtkazModal() {
+  document.getElementById('otkaz-modal').classList.add('hidden');
+}
+
+function submitOtkaz(e) {
+  e.preventDefault();
+  const id = document.getElementById('o-id').value;
+  const otkazNum = document.getElementById('o-num').value.trim();
+  const issueDate = document.getElementById('o-issue-date').value;
+  const forceDate = document.getElementById('o-force-date').value;
+  const note = document.getElementById('o-note').value.trim();
+
+  const metaObj = {
+    recordType: 'otkaz',
+    otkazNum: otkazNum,
+    issueDate: issueDate,
+    forceDate: forceDate
+  };
+  const fullDesc = (note + '\n|||DTP_META:' + JSON.stringify(metaObj)).trim();
+
+  const payloadData = {
+    title: 'ОТКАЗНИК № ' + otkazNum,
+    assignee_id: state.vkId,
+    priority: 'medium',
+    deadline: forceDate,
+    project: '__OTKAZ__',
+    link: '',
+    description: fullDesc
+  };
+
+  closeOtkazModal();
+  if (id) postAPI({ action: 'update_task', task_id: id, status: 'Отказник', data: payloadData });
+  else postAPI({ action: 'add_task', status: 'Отказник', data: payloadData });
+}
+
+function deleteCurrentOtkaz() {
+  const id = document.getElementById('o-id').value;
+  if (!id || !confirm('Удалить запись об отказнике?')) return;
+  closeOtkazModal();
+  postAPI({ action: 'delete_task', task_id: id });
+}
+
 function renderWorkload() {
   const targetMonth = document.getElementById('workload-month').value;
   if (!targetMonth || !state.users.length) return;
@@ -480,37 +927,31 @@ function renderWorkload() {
   const parts = targetMonth.split('-');
   const daysInMonth = new Date(Number(parts[0]), Number(parts[1]), 0).getDate();
 
-  const parsedTasks = state.tasks.map(parseDtpRecord);
-
-  const monthTasks = parsedTasks.filter(function(t) {
+  const monthTasks = getAllDtp().filter(function(t) {
     const refDate = t.initDate || t.dtpDate || '';
-    return refDate.startsWith(targetMonth);
+    return refDate.indexOf(targetMonth) === 0;
   });
 
   const totalMonthTasks = monthTasks.length;
   const avgLoad = totalMonthTasks / state.users.length;
 
-  document.getElementById('workload-summary').innerHTML =
-    '<div style="font-size:13px; font-weight:700;">Всего ДТП: ' + totalMonthTasks + '</div>' +
-    '<div class="meta" style="font-size:11.5px;">Средняя: ' + avgLoad.toFixed(1) + ' на инсп.</div>';
+  const summaryBox = clearBox('workload-summary');
+  summaryBox.appendChild(el('div', { style: 'font-size:13px; font-weight:700;', text: 'Всего ДТП: ' + totalMonthTasks }));
+  summaryBox.appendChild(el('div', { className: 'meta', style: 'font-size:11.5px;', text: 'Средняя: ' + avgLoad.toFixed(1) + ' на инсп.' }));
 
   const stats = state.users.map(function(u) {
-    const userTasks = monthTasks.filter(function(t) { return String(t.assignee_id) === String(u.vk_id); });
-    const actualCount = userTasks.length;
-
+    const actualCount = monthTasks.filter(function(t) { return String(t.assignee_id) === String(u.vk_id); }).length;
     const userEvents = state.schedule.filter(function(s) {
-      const d = String(s.date).slice(0, 10);
-      return String(s.vk_id) === String(u.vk_id) && d.startsWith(targetMonth);
+      return String(s.vk_id) === String(u.vk_id) && String(s.date).slice(0, 10).indexOf(targetMonth) === 0;
     });
 
     const vacDays = userEvents.filter(function(s) { return s.type === 'vacation'; }).length;
-    const sickDays = userEvents.filter(function(s) { return s.type === 'sick' || s.type === 'day_off'; }).length;
+    const sickDays = userEvents.filter(function(s) { return s.type === 'sick'; }).length;
     const dutyDays = userEvents.filter(function(s) { return s.type === 'duty'; }).length;
     const trainingDays = userEvents.filter(function(s) { return s.type === 'training'; }).length;
     const absentDays = vacDays + sickDays;
 
-    const absentRatio = absentDays / daysInMonth;
-    const bonusLoad = avgLoad * absentRatio;
+    const bonusLoad = avgLoad * (absentDays / daysInMonth);
     const effectiveLoad = actualCount + bonusLoad;
 
     return {
@@ -527,41 +968,39 @@ function renderWorkload() {
   });
 
   const maxLoad = Math.max.apply(null, stats.map(function(s) { return s.effectiveLoad; }).concat([5]));
+  const listBox = clearBox('workload-list');
 
-  document.getElementById('workload-list').innerHTML = stats.map(function(s) {
+  stats.forEach(function(s) {
     const percent = Math.min(100, Math.round((s.effectiveLoad / maxLoad) * 100));
     const isOverloaded = s.effectiveLoad > avgLoad * 1.2 && s.effectiveLoad > 0;
+    const metaText = 'ДТП за месяц: ' + s.actualCount + (s.absentDays > 0 ? ' • с коэф.: ' + s.effectiveLoad.toFixed(1) + ' (+' + s.bonusLoad.toFixed(1) + ')' : '');
 
-    return '<div class="card">' +
-      '<div class="post-header" style="margin-bottom: 6px;">' +
-        '<div class="post-author">' +
-          '<div class="post-avatar">' + esc(getInitials(s.user.full_name)) + '</div>' +
-          '<div>' +
-            '<div class="card-title">' + esc(s.user.full_name) + (s.user.role === 'admin' ? ' ⭐' : '') + '</div>' +
-            '<div class="meta">' +
-              'ДТП за месяц: <b>' + s.actualCount + '</b>' +
-              (s.absentDays > 0 ? ' • с коэф.: <b style="color:var(--accent);">' + s.effectiveLoad.toFixed(1) + '</b> (+' + s.bonusLoad.toFixed(1) + ')' : '') +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-        '<span class="tag" style="font-weight:700;">' + s.effectiveLoad.toFixed(1) + '</span>' +
-      '</div>' +
-      '<div class="row" style="gap: 6px; flex-wrap: wrap; margin-top: 6px;">' +
-        '<span class="badge type-duty">🚓 Дежурств: ' + s.dutyDays + '</span>' +
-        (s.trainingDays > 0 ? '<span class="badge type-training">📚 Занятий: ' + s.trainingDays + '</span>' : '') +
-        (s.vacDays > 0 ? '<span class="badge type-vacation">🌴 Отпуск: ' + s.vacDays + ' дн.</span>' : '') +
-        (s.sickDays > 0 ? '<span class="badge type-sick">🏥 Больничный: ' + s.sickDays + ' дн.</span>' : '') +
-      '</div>' +
-      '<div class="progress-bg">' +
-        '<div class="progress-fill" style="width: ' + percent + '%; background: ' + (isOverloaded ? 'var(--danger)' : 'var(--accent)') + '"></div>' +
-      '</div>' +
-    '</div>';
-  }).join('');
+    listBox.appendChild(el('div', { className: 'card' }, [
+      el('div', { className: 'post-header', style: 'margin-bottom:6px;' }, [
+        el('div', { className: 'post-author' }, [
+          el('div', { className: 'post-avatar', text: getInitials(s.user.full_name) }),
+          el('div', null, [
+            el('div', { className: 'card-title', text: s.user.full_name + (s.user.role === 'admin' ? ' ⭐' : '') }),
+            el('div', { className: 'meta', text: metaText })
+          ])
+        ]),
+        el('span', { className: 'tag', style: 'font-weight:700;', text: s.effectiveLoad.toFixed(1) })
+      ]),
+      el('div', { className: 'row', style: 'gap:6px; flex-wrap:wrap; margin-top:6px;' }, [
+        el('span', { className: 'badge type-duty', text: '🚓 Дежурств: ' + s.dutyDays }),
+        s.trainingDays > 0 ? el('span', { className: 'badge type-training', text: '📚 Занятий: ' + s.trainingDays }) : null,
+        s.vacDays > 0 ? el('span', { className: 'badge type-vacation', text: '🌴 Отпуск: ' + s.vacDays + ' дн.' }) : null,
+        s.sickDays > 0 ? el('span', { className: 'badge type-sick', text: '🏥 Больничный: ' + s.sickDays + ' дн.' }) : null
+      ]),
+      el('div', { className: 'progress-bg' }, [
+        el('div', { className: 'progress-fill', style: 'width:' + percent + '%; background:' + (isOverloaded ? 'var(--danger)' : 'var(--accent)') })
+      ])
+    ]));
+  });
 }
 
 function renderSchedule() {
   const fMonth = document.getElementById('filter-month').value;
-  const fUser = document.getElementById('filter-sched-user').value;
   if (!fMonth) return;
 
   const parts = fMonth.split('-');
@@ -572,188 +1011,278 @@ function renderSchedule() {
   const todayStr = new Date().toISOString().slice(0, 10);
 
   const monthEvents = state.schedule.filter(function(s) {
-    const dateStr = String(s.date).slice(0, 10);
-    const matchMonth = dateStr.startsWith(fMonth);
-    const matchUser = !fUser || String(s.vk_id) === fUser;
-    return matchMonth && matchUser;
+    return String(s.date).slice(0, 10).indexOf(fMonth) === 0;
   });
 
-  let gridHtml = '';
+  const generalTypes = ['training', 'day_off', 'important'];
+  const generalEvents = monthEvents.filter(function(e) { return generalTypes.indexOf(e.type) !== -1; });
+
+  const calGrid = clearBox('calendar-grid');
   for (let i = 0; i < firstWeekDay; i++) {
-    gridHtml += '<div class="cal-cell empty"></div>';
+    calGrid.appendChild(el('div', { className: 'cal-cell empty' }));
   }
 
   for (let day = 1; day <= daysInMonth; day++) {
-    const dayPad = String(day).padStart(2, '0');
-    const fullDate = fMonth + '-' + dayPad;
-    const dayEvents = monthEvents.filter(function(e) { return String(e.date).slice(0, 10) === fullDate; });
+    const fullDate = fMonth + '-' + String(day).padStart(2, '0');
+    const dayEvs = generalEvents.filter(function(e) { return String(e.date).slice(0, 10) === fullDate; });
+    const holiday = isRussianHoliday(fullDate);
 
-    const isToday = fullDate === todayStr;
-    const isSelected = state.selectedCalDate === fullDate;
+    const dots = el('div', { className: 'cal-dots' }, dayEvs.map(function(ev) {
+      return el('span', { className: 'dot ' + ev.type });
+    }));
 
-    const dotsHtml = dayEvents.map(function(ev) {
-      let dotClass = 'duty';
-      if (ev.type === 'vacation') dotClass = 'vacation';
-      else if (ev.type === 'training') dotClass = 'training';
-      else if (ev.type === 'sick' || ev.type === 'day_off') dotClass = 'sick';
-      return '<span class="dot ' + dotClass + '"></span>';
-    }).join('');
-
-    const cellClasses = 'cal-cell' + (isToday ? ' today' : '') + (isSelected ? ' selected' : '');
-    gridHtml += '<div class="' + cellClasses + '" onclick="selectCalDay(\'' + fullDate + '\')">' +
-      '<div class="cal-day-num">' + day + '</div>' +
-      '<div class="cal-dots">' + dotsHtml + '</div>' +
-    '</div>';
+    const cls = 'cal-cell' + (fullDate === todayStr ? ' today' : '') + (state.selectedCalDate === fullDate ? ' selected' : '') + (holiday ? ' holiday' : '');
+    calGrid.appendChild(el('div', { className: cls, onclick: function() { selectCalDay(fullDate); } }, [
+      el('div', { className: 'cal-day-num', text: day }),
+      dots
+    ]));
   }
 
-  document.getElementById('calendar-grid').innerHTML = gridHtml;
+  const shownGeneral = state.selectedCalDate
+    ? generalEvents.filter(function(e) { return String(e.date).slice(0, 10) === state.selectedCalDate; })
+    : generalEvents;
 
-  const listEvents = state.selectedCalDate
-    ? monthEvents.filter(function(e) { return String(e.date).slice(0, 10) === state.selectedCalDate; })
-    : monthEvents.slice();
+  const typeLabels = { training: '📚 День занятий', day_off: '⚪ Выходной', important: '⭐ Важное событие' };
+  const evListEl = clearBox('cal-day-events');
 
-  listEvents.sort(function(a, b) { return String(a.date).localeCompare(String(b.date)); });
-
-  document.getElementById('selected-day-title').innerHTML = state.selectedCalDate
-    ? 'События на <b>' + esc(state.selectedCalDate) + '</b> (<a href="javascript:void(0)" onclick="selectCalDay(null)" style="color:var(--accent);">показать весь месяц</a>)'
-    : 'Все записи за месяц (' + listEvents.length + ')';
-
-  const typeLabels = {
-    duty: '🚓 Дежурство',
-    training: '📚 День занятий',
-    vacation: '🌴 Отпуск',
-    sick: '🏥 Больничный',
-    day_off: '🏥 Больничный / Вых.'
-  };
-
-  const container = document.getElementById('schedule-list');
-  if (!listEvents.length) {
-    container.innerHTML = '<div class="card meta" style="text-align:center; padding: 20px;">Записей нет. Нажмите «+ Внести» или на дату, чтобы добавить.</div>';
-    return;
+  if (!shownGeneral.length) {
+    evListEl.appendChild(el('div', {
+      className: 'meta',
+      style: 'font-size:12px; text-align:center; padding:6px;',
+      text: state.selectedCalDate ? 'На ' + state.selectedCalDate + ' общих событий нет' : 'Нажмите на день в календаре или «+ Событие»'
+    }));
+  } else {
+    shownGeneral.forEach(function(s) {
+      const dateStr = String(s.date).slice(0, 10);
+      evListEl.appendChild(el('div', {
+        className: 'row',
+        style: 'justify-content:space-between; padding:6px 8px; background:var(--input-bg); border-radius:8px; margin-bottom:4px;'
+      }, [
+        el('div', { style: 'font-size:12.5px;', text: dateStr + ' — ' + (typeLabels[s.type] || s.type) + (s.comment ? ' (' + s.comment + ')' : '') }),
+        el('button', {
+          className: 'icon-btn',
+          style: 'width:26px; height:26px; font-size:12px;',
+          text: '✕',
+          onclick: function() { deleteSchedule(s.record_id); }
+        })
+      ]));
+    });
   }
 
-  container.innerHTML = listEvents.map(function(s) {
-    const user = state.users.find(function(u) { return String(u.vk_id) === String(s.vk_id); });
-    const dateStr = String(s.date).slice(0, 10);
-    const canDelete = state.currentUser.role === 'admin' || String(s.vk_id) === state.vkId;
+  const dayNamesShort = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+  const matrixWrap = clearBox('roster-matrix-wrap');
+  const table = el('table', { className: 'roster-table' });
+  const thead = el('thead');
+  const headRow = el('tr', null, [el('th', { className: 'sticky-col', text: 'Инспектор' })]);
 
-    let badgeClass = 'type-duty';
-    if (s.type === 'vacation') badgeClass = 'type-vacation';
-    else if (s.type === 'training') badgeClass = 'type-training';
-    else if (s.type === 'sick' || s.type === 'day_off') badgeClass = 'type-sick';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const fullDate = fMonth + '-' + String(d).padStart(2, '0');
+    const holiday = isRussianHoliday(fullDate);
+    const wd = dayNamesShort[new Date(fullDate + 'T00:00:00').getDay()];
+    headRow.appendChild(el('th', { className: holiday ? 'holiday-col' : '' }, [
+      String(d),
+      el('br'),
+      el('span', { style: 'font-size:9px; font-weight:400;', text: wd })
+    ]));
+  }
+  thead.appendChild(headRow);
+  table.appendChild(thead);
 
-    return '<div class="card">' +
-      '<div class="row" style="justify-content: space-between; gap: 8px;">' +
-        '<div>' +
-          '<div class="card-title" style="font-size:15px;">' + esc(dateStr) + ' — ' + esc(user ? user.full_name : s.vk_id) + '</div>' +
-          (s.comment ? '<div class="meta" style="margin-top:4px;">' + esc(s.comment) + '</div>' : '') +
-        '</div>' +
-        '<div class="row" style="gap: 6px;">' +
-          '<span class="badge ' + badgeClass + '">' + esc(typeLabels[s.type] || s.type) + '</span>' +
-          (canDelete ? '<button class="icon-btn" onclick="deleteSchedule(\'' + esc(s.record_id) + '\')" title="Удалить">✕</button>' : '') +
-        '</div>' +
-      '</div>' +
-    '</div>';
-  }).join('');
+  const tbody = el('tbody');
+  state.users.forEach(function(u) {
+    const row = el('tr', null, [el('td', { className: 'sticky-col', title: u.full_name, text: u.full_name })]);
+    for (let d = 1; d <= daysInMonth; d++) {
+      const fullDate = fMonth + '-' + String(d).padStart(2, '0');
+      const holiday = isRussianHoliday(fullDate);
+
+      const rec = monthEvents.find(function(e) {
+        return String(e.vk_id) === String(u.vk_id) &&
+          String(e.date).slice(0, 10) === fullDate &&
+          (e.type === 'duty' || e.type === 'vacation' || e.type === 'sick');
+      });
+
+      let cellText = '';
+      let cellCls = 'roster-cell' + (holiday ? ' holiday-col' : '');
+      if (rec) {
+        if (rec.type === 'duty') { cellText = 'Д'; cellCls += ' cell-duty'; }
+        else if (rec.type === 'vacation') { cellText = 'О'; cellCls += ' cell-vacation'; }
+        else if (rec.type === 'sick') { cellText = 'Б'; cellCls += ' cell-sick'; }
+      }
+
+      row.appendChild(el('td', {
+        className: cellCls,
+        text: cellText,
+        onclick: function() {
+          openRosterCellModal(u.vk_id, fullDate, rec ? rec.record_id : '', rec ? rec.type : 'duty');
+        }
+      }));
+    }
+    tbody.appendChild(row);
+  });
+  table.appendChild(tbody);
+  matrixWrap.appendChild(table);
 }
 
 function selectCalDay(dateStr) {
   if (state.selectedCalDate === dateStr && dateStr !== null) {
-    openScheduleModal(dateStr);
+    openEventModal(dateStr);
     return;
   }
   state.selectedCalDate = dateStr;
   renderSchedule();
 }
 
-function openScheduleModal(prefillDate) {
-  document.getElementById('form-sched').reset();
-  const dateToSet = prefillDate || state.selectedCalDate || new Date().toISOString().slice(0, 10);
-  document.getElementById('s-date-start').value = dateToSet;
+function openEventModal(prefillDate) {
+  document.getElementById('sched-modal-title').textContent = 'Событие в общий календарь';
+  document.getElementById('s-existing-rec-id').value = '';
   document.getElementById('s-user').value = state.vkId;
+  document.getElementById('s-date-start').value = prefillDate || state.selectedCalDate || new Date().toISOString().slice(0, 10);
+  document.getElementById('s-date-end').value = '';
+  document.getElementById('s-end-wrap').classList.remove('hidden');
+  document.getElementById('s-type').value = 'training';
+  document.getElementById('s-comment').value = '';
+  document.getElementById('s-clear-btn').classList.add('hidden');
+  document.getElementById('sched-modal').classList.remove('hidden');
+}
 
-  document.getElementById('modal-switcher').classList.remove('hidden');
-  switchModalForm('sched');
-  document.getElementById('modal').classList.remove('hidden');
+function openRosterCellModal(userId, dateStr, recId, currentType) {
+  const user = state.users.find(function(u) { return String(u.vk_id) === String(userId); });
+  document.getElementById('sched-modal-title').textContent = (user ? user.full_name : '') + ' • ' + dateStr;
+  document.getElementById('s-existing-rec-id').value = recId || '';
+  document.getElementById('s-user').value = userId;
+  document.getElementById('s-date-start').value = dateStr;
+  document.getElementById('s-date-end').value = '';
+  document.getElementById('s-end-wrap').classList.remove('hidden');
+  document.getElementById('s-type').value = currentType || 'duty';
+  document.getElementById('s-comment').value = '';
+  document.getElementById('s-clear-btn').classList.toggle('hidden', !recId);
+  document.getElementById('sched-modal').classList.remove('hidden');
+}
+
+function closeSchedModal() {
+  document.getElementById('sched-modal').classList.add('hidden');
+}
+
+function submitSchedule(e) {
+  e.preventDefault();
+  const existingId = document.getElementById('s-existing-rec-id').value;
+  const payload = {
+    action: 'add_schedule',
+    data: {
+      vk_id: document.getElementById('s-user').value,
+      date_start: document.getElementById('s-date-start').value,
+      date_end: document.getElementById('s-date-end').value,
+      type: document.getElementById('s-type').value,
+      comment: document.getElementById('s-comment').value
+    }
+  };
+  closeSchedModal();
+
+  if (existingId) {
+    fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ vk_id: state.vkId, action: 'delete_schedule', record_id: existingId })
+    }).then(function() { postAPI(payload); });
+  } else {
+    postAPI(payload);
+  }
+}
+
+function clearExistingSchedule() {
+  const existingId = document.getElementById('s-existing-rec-id').value;
+  if (!existingId) return;
+  closeSchedModal();
+  postAPI({ action: 'delete_schedule', record_id: existingId });
+}
+
+function deleteSchedule(recordId) {
+  if (!confirm('Удалить запись?')) return;
+  postAPI({ action: 'delete_schedule', record_id: recordId });
 }
 
 function renderTeam() {
   if (state.currentUser.role !== 'admin') return;
-  document.getElementById('team-list').innerHTML = state.users.map(function(u) {
-    const isSelf = String(u.vk_id) === state.vkId;
-    const actionsHtml = !isSelf
-      ? '<div class="row" style="gap: 6px;">' +
-          '<button class="small secondary" onclick="toggleRole(\'' + esc(u.vk_id) + '\', \'' + esc(u.role) + '\')">' + (u.role === 'admin' ? 'worker' : 'admin') + '</button>' +
-          '<button class="small danger" onclick="removeUser(\'' + esc(u.vk_id) + '\', \'' + esc(u.full_name) + '\')">✕</button>' +
-        '</div>'
-      : '';
+  const list = clearBox('team-list');
 
-    return '<div class="user-item">' +
-      '<div class="post-author">' +
-        '<div class="post-avatar">' + esc(getInitials(u.full_name)) + '</div>' +
-        '<div>' +
-          '<div style="font-weight:600; font-size:14px;">' + esc(u.full_name) + (isSelf ? ' (Вы)' : '') + '</div>' +
-          '<div class="meta">ID: <b>' + esc(u.vk_id) + '</b> • ' + esc(u.role) + '</div>' +
-        '</div>' +
-      '</div>' +
-      actionsHtml +
-    '</div>';
-  }).join('');
+  state.users.forEach(function(u) {
+    const isSelf = String(u.vk_id) === state.vkId;
+    list.appendChild(el('div', { className: 'user-item' }, [
+      el('div', { className: 'post-author' }, [
+        el('div', { className: 'post-avatar', text: getInitials(u.full_name) }),
+        el('div', null, [
+          el('div', { style: 'font-weight:600; font-size:14px;', text: u.full_name + (isSelf ? ' (Вы)' : '') }),
+          el('div', { className: 'meta', text: 'ID: ' + u.vk_id + ' • ' + u.role })
+        ])
+      ]),
+      !isSelf ? el('div', { className: 'row', style: 'gap:6px;' }, [
+        el('button', {
+          className: 'small secondary',
+          text: u.role === 'admin' ? 'worker' : 'admin',
+          onclick: function() { toggleRole(u.vk_id, u.role); }
+        }),
+        el('button', {
+          className: 'small danger',
+          text: '✕',
+          onclick: function() { removeUser(u.vk_id, u.full_name); }
+        })
+      ]) : null
+    ]));
+  });
 }
 
 function openCreateModal() {
   if (state.activeTab === 'schedule') {
-    openScheduleModal('');
+    openEventModal('');
+    return;
+  }
+  if (state.activeTab === 'my' && state.mySubtab === 'otkaz') {
+    openOtkazModal('');
     return;
   }
   document.getElementById('form-task').reset();
   document.getElementById('t-id').value = '';
+  document.getElementById('modal-dtp-title').textContent = 'Новое ДТП';
   const today = new Date().toISOString().slice(0, 10);
   document.getElementById('t-dtp-date').value = today;
   document.getElementById('t-init-date').value = today;
   document.getElementById('t-true-status').value = 'Возбуждено';
+  document.getElementById('t-cur-status').value = 'Не назначено';
+  document.getElementById('t-mechanism').value = 'Отказ';
   document.getElementById('t-assignee').value = state.vkId;
   previewKoapStatus();
 
-  document.getElementById('t-submit-btn').innerText = 'Создать карточку ДТП';
+  document.getElementById('t-submit-btn').textContent = 'Создать карточку ДТП';
   document.getElementById('t-delete-btn').classList.add('hidden');
-  document.getElementById('modal-switcher').classList.remove('hidden');
-  switchModalForm('task');
   document.getElementById('modal').classList.remove('hidden');
 }
 
 function openEditModal(taskId) {
   const raw = state.tasks.find(function(item) { return String(item.task_id) === String(taskId); });
   if (!raw) return;
-  const t = parseDtpRecord(raw);
+  const t = parseRecord(raw);
 
   document.getElementById('t-id').value = t.task_id;
+  document.getElementById('modal-dtp-title').textContent = 'Редактировать ДТП № ' + t.dtpNum;
   document.getElementById('t-dtp-num').value = t.dtpNum;
   document.getElementById('t-place').value = t.place;
   document.getElementById('t-assignee').value = t.assignee_id;
   document.getElementById('t-dtp-date').value = t.dtpDate;
   document.getElementById('t-init-date').value = t.initDate;
   document.getElementById('t-true-status').value = t.trueStatus;
+  document.getElementById('t-cur-status').value = t.curStatus;
+  document.getElementById('t-mechanism').value = t.mechanism;
   document.getElementById('t-link').value = t.link || '';
   document.getElementById('t-desc').value = t.cleanDesc || '';
   previewKoapStatus();
 
-  document.getElementById('t-submit-btn').innerText = 'Сохранить изменения';
+  document.getElementById('t-submit-btn').textContent = 'Сохранить изменения';
   document.getElementById('t-delete-btn').classList.remove('hidden');
-  document.getElementById('modal-switcher').classList.add('hidden');
-  switchModalForm('task');
   document.getElementById('modal').classList.remove('hidden');
 }
 
 function closeModal() {
   document.getElementById('modal').classList.add('hidden');
-}
-
-function switchModalForm(type) {
-  document.getElementById('form-task').classList.toggle('hidden', type !== 'task');
-  document.getElementById('form-sched').classList.toggle('hidden', type !== 'sched');
-  document.getElementById('m-tab-task').classList.toggle('secondary', type !== 'task');
-  document.getElementById('m-tab-sched').classList.toggle('secondary', type !== 'sched');
 }
 
 function submitTask(e) {
@@ -765,15 +1294,32 @@ function submitTask(e) {
   const dtpDate = document.getElementById('t-dtp-date').value;
   const initDate = document.getElementById('t-init-date').value;
   const trueStatus = document.getElementById('t-true-status').value;
+  const curStatus = document.getElementById('t-cur-status').value;
+  const mechanism = document.getElementById('t-mechanism').value;
   const link = document.getElementById('t-link').value.trim();
   const cleanDesc = document.getElementById('t-desc').value.trim();
+
+  const normNum = dtpNum.toLowerCase().replace(/\s+/g, '');
+  const duplicate = getAllDtp().find(function(existing) {
+    if (taskId && String(existing.task_id) === String(taskId)) return false;
+    const exNum = String(existing.dtpNum || '').toLowerCase().replace(/\s+/g, '');
+    return exNum === normNum && String(existing.dtpDate) === String(dtpDate);
+  });
+
+  if (duplicate) {
+    const owner = state.users.find(function(u) { return String(u.vk_id) === String(duplicate.assignee_id); });
+    alert('Запрет дублирования! ДТП № ' + dtpNum + ' от ' + dtpDate + ' уже внесено в базу (инспектор: ' + (owner ? owner.full_name : duplicate.assignee_id) + ').');
+    return;
+  }
 
   const metaObj = {
     dtpNum: dtpNum,
     place: place,
     dtpDate: dtpDate,
     initDate: initDate,
-    trueStatus: trueStatus
+    trueStatus: trueStatus,
+    curStatus: curStatus,
+    mechanism: mechanism
   };
   const fullDescription = (cleanDesc + '\n|||DTP_META:' + JSON.stringify(metaObj)).trim();
 
@@ -788,11 +1334,8 @@ function submitTask(e) {
   };
 
   closeModal();
-  if (taskId) {
-    postAPI({ action: 'update_task', task_id: taskId, status: trueStatus, data: payloadData });
-  } else {
-    postAPI({ action: 'add_task', status: trueStatus, data: payloadData });
-  }
+  if (taskId) postAPI({ action: 'update_task', task_id: taskId, status: trueStatus, data: payloadData });
+  else postAPI({ action: 'add_task', status: trueStatus, data: payloadData });
 }
 
 function deleteCurrentTask() {
@@ -800,31 +1343,6 @@ function deleteCurrentTask() {
   if (!taskId || !confirm('Удалить эту карточку ДТП?')) return;
   closeModal();
   postAPI({ action: 'delete_task', task_id: taskId });
-}
-
-function submitSchedule(e) {
-  e.preventDefault();
-  const userId = state.currentUser.role === 'admin'
-    ? document.getElementById('s-user').value
-    : state.vkId;
-
-  closeModal();
-  postAPI({
-    action: 'add_schedule',
-    data: {
-      vk_id: userId,
-      date_start: document.getElementById('s-date-start').value,
-      date_end: document.getElementById('s-date-end').value,
-      type: document.getElementById('s-type').value,
-      comment: document.getElementById('s-comment').value
-    }
-  });
-  e.target.reset();
-}
-
-function deleteSchedule(recordId) {
-  if (!confirm('Удалить эту запись из календаря?')) return;
-  postAPI({ action: 'delete_schedule', record_id: recordId });
 }
 
 function addUser() {
@@ -849,9 +1367,9 @@ function removeUser(targetId, name) {
 
 function switchTab(tabId, title, btn) {
   state.activeTab = tabId;
-  document.querySelectorAll('.tab-content').forEach(function(el) { el.classList.remove('active'); });
+  document.querySelectorAll('.tab-content').forEach(function(node) { node.classList.remove('active'); });
   document.getElementById('tab-' + tabId).classList.add('active');
-  document.getElementById('header-title').innerText = title;
+  document.getElementById('header-title').textContent = title;
   document.querySelectorAll('nav button').forEach(function(b) { b.classList.remove('active'); });
   if (btn) btn.classList.add('active');
 }
