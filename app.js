@@ -1,6 +1,6 @@
 // ВАШ URL ИЗ GOOGLE APPS SCRIPT:
-const API_URL = 'const API_URL = 'https://google.com';
-let state = {
+const API_URL = 'https://google.com';
+
   vkId: null, // оставляем имя переменной для совместимости с вашей Google Таблицей
   currentUser: null,
   users: [],
