@@ -1,0 +1,18 @@
+{
+  "name": "Рабочее пространство",
+  "short_name": "Задачи",
+  "description": "Корпоративный таск-трекер и график команды",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f2f3f5",
+  "theme_color": "#2688eb",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
