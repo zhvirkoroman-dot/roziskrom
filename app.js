@@ -1,4 +1,3 @@
-// ВАШ URL ИЗ GOOGLE APPS SCRIPT:
 const API_URL = 'https://google.com';
 
 let state = {
