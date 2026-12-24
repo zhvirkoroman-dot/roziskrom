@@ -1,6 +1,6 @@
-// ВАШ URL ИЗ GOOGLE APPS SCRIPT:
-const API_URL = 'https://google.com';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxdJIrt1lVXns79bqxtSlOgQVHmcwHoNKTA-xyzMlwlWck6jTULFJOyVqi878cHCGdkmg/exec';
 
+let state = {
   vkId: null, // оставляем имя переменной для совместимости с вашей Google Таблицей
   currentUser: null,
   users: [],
