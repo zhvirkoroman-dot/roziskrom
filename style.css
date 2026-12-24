@@ -10,11 +10,11 @@
   --danger: #e64646;
   --danger-bg: rgba(230, 70, 70, 0.14);
   --warning: #ff9500;
-  --warning-bg: rgba(255, 149, 0, 0.15);
+  --warning-bg: rgba(255, 149, 0, 0.16);
   --success: #34c759;
-  --success-bg: rgba(52, 199, 89, 0.15);
+  --success-bg: rgba(52, 199, 89, 0.16);
   --purple: #9b51e0;
-  --purple-bg: rgba(155, 81, 224, 0.14);
+  --purple-bg: rgba(155, 81, 224, 0.15);
   --input-bg: #f2f3f5;
   --shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
 }
@@ -31,7 +31,7 @@ body.dark {
   --danger: #ff5c5c;
   --danger-bg: rgba(255, 92, 92, 0.18);
   --warning: #ffaa33;
-  --warning-bg: rgba(255, 170, 51, 0.18);
+  --warning-bg: rgba(255, 170, 51, 0.2);
   --success: #4cd964;
   --success-bg: rgba(76, 217, 100, 0.18);
   --purple: #b57edc;
@@ -63,7 +63,7 @@ body {
   z-index: 15;
   background: var(--card-bg);
   border-bottom: 1px solid var(--border);
-  padding: 10px 16px;
+  padding: 10px 14px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -78,14 +78,48 @@ body {
 
 .app-header h1 {
   margin: 0;
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.3px;
 }
 
+.notif-btn { position: relative; }
+
+.notif-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--card-bg);
+}
+
+.notif-item {
+  background: var(--input-bg);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 8px;
+  border-left: 4px solid var(--warning);
+  cursor: pointer;
+}
+
+.notif-item.urgent {
+  border-left-color: var(--danger);
+  background: var(--danger-bg);
+}
+
 .container {
   padding: 10px 12px;
-  max-width: 600px;
+  max-width: 680px;
   margin: 0 auto;
 }
 
@@ -134,17 +168,12 @@ body {
   align-items: center;
   justify-content: center;
   margin-bottom: 4px;
-  transition: transform 0.15s;
 }
-
-.story-item:active .story-ring { transform: scale(0.94); }
 
 .story-ring.duty {
   background: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
 }
-.story-ring.active-filter {
-  background: var(--accent);
-}
+.story-ring.active-filter { background: var(--accent); }
 
 .story-avatar {
   width: 100%;
@@ -188,6 +217,10 @@ body {
   margin-bottom: 10px;
   box-shadow: var(--shadow);
   border: 1px solid var(--border);
+}
+
+.card.urgent-border {
+  border-left: 4px solid var(--danger);
 }
 
 .post-header {
@@ -285,7 +318,7 @@ body {
   border-color: var(--danger);
 }
 
-/* Сетка календаря */
+/* Общий календарь событий */
 .cal-weekdays {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
@@ -303,7 +336,7 @@ body {
 }
 
 .cal-cell {
-  min-height: 52px;
+  min-height: 46px;
   background: var(--input-bg);
   border-radius: 8px;
   padding: 4px;
@@ -312,22 +345,12 @@ body {
   justify-content: space-between;
   cursor: pointer;
   border: 1.5px solid transparent;
-  transition: border-color 0.15s;
 }
 
-.cal-cell.empty {
-  background: transparent;
-  cursor: default;
-}
-
-.cal-cell.today {
-  border-color: var(--accent);
-}
-
-.cal-cell.selected {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-}
+.cal-cell.empty { background: transparent; cursor: default; }
+.cal-cell.today { border-color: var(--accent); }
+.cal-cell.selected { background: var(--accent-soft); border-color: var(--accent); }
+.cal-cell.holiday .cal-day-num { color: var(--danger); }
 
 .cal-day-num {
   font-size: 12px;
@@ -339,7 +362,6 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 3px;
-  margin-top: 2px;
 }
 
 .dot {
@@ -351,7 +373,70 @@ body {
 .dot.duty { background: var(--accent); }
 .dot.training { background: var(--purple); }
 .dot.vacation { background: var(--success); }
-.dot.sick, .dot.day_off { background: var(--warning); }
+.dot.sick { background: var(--warning); }
+.dot.day_off { background: #8e8e93; }
+.dot.important { background: var(--danger); }
+
+/* Табель-график дежурств (слева пользователи, справа дни месяца) */
+.roster-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card-bg);
+}
+
+.roster-table {
+  border-collapse: collapse;
+  width: max-content;
+  min-width: 100%;
+  font-size: 12px;
+}
+
+.roster-table th, .roster-table td {
+  border: 1px solid var(--border);
+  padding: 6px 4px;
+  text-align: center;
+  min-width: 30px;
+}
+
+.roster-table th.sticky-col, .roster-table td.sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  background: var(--card-bg);
+  text-align: left;
+  padding: 6px 10px;
+  min-width: 125px;
+  max-width: 145px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  border-right: 2px solid var(--border);
+}
+
+.roster-table th.holiday-col {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.roster-table td.holiday-col {
+  background: rgba(230, 70, 70, 0.05);
+}
+
+.roster-cell {
+  cursor: pointer;
+  font-weight: 700;
+  user-select: none;
+}
+
+.roster-cell:hover {
+  outline: 2px solid var(--accent);
+}
+
+.cell-duty { background: var(--accent-soft) !important; color: var(--accent); }
+.cell-vacation { background: var(--success-bg) !important; color: var(--success); }
+.cell-sick { background: var(--warning-bg) !important; color: var(--warning); }
 
 label {
   display: block;
@@ -373,9 +458,7 @@ input, select, textarea {
   outline: none;
 }
 
-input:focus, select:focus, textarea:focus {
-  border-color: var(--accent);
-}
+input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 
 button {
   background: var(--accent);
@@ -394,16 +477,8 @@ button.secondary {
   border: 1px solid var(--border);
 }
 
-button.danger {
-  background: var(--danger);
-  color: #fff;
-}
-
-button.small {
-  padding: 7px 13px;
-  font-size: 13px;
-  border-radius: 9px;
-}
+button.danger { background: var(--danger); color: #fff; }
+button.small { padding: 7px 13px; font-size: 13px; border-radius: 9px; }
 
 .icon-btn {
   background: var(--input-bg);
@@ -439,11 +514,7 @@ button.small {
   white-space: nowrap;
 }
 
-.chip.active {
-  background: var(--accent);
-  color: #fff;
-  border-color: var(--accent);
-}
+.chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 
 .badge {
   font-size: 11px;
@@ -455,8 +526,10 @@ button.small {
 
 .type-duty { background: var(--accent-soft); color: var(--accent); }
 .type-training { background: var(--purple-bg); color: var(--purple); }
-.type-sick, .type-day_off { background: var(--warning-bg); color: var(--warning); }
+.type-sick { background: var(--warning-bg); color: var(--warning); }
 .type-vacation { background: var(--success-bg); color: var(--success); }
+.type-day_off { background: rgba(142, 142, 147, 0.16); color: var(--text-meta); }
+.type-important { background: var(--danger-bg); color: var(--danger); }
 
 .tag {
   background: var(--input-bg);
@@ -474,11 +547,7 @@ button.small {
   margin-top: 10px;
 }
 
-.progress-fill {
-  height: 100%;
-  border-radius: 4px;
-  transition: width 0.3s;
-}
+.progress-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
 
 .user-item {
   background: var(--card-bg);
@@ -512,17 +581,12 @@ button.small {
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  padding: 4px 12px;
+  padding: 4px 6px;
   font-weight: 500;
 }
 
-.nav-icon {
-  width: 24px;
-  height: 24px;
-  fill: currentColor;
-}
-
-.bottom-nav button span { font-size: 11px; }
+.nav-icon { width: 23px; height: 23px; fill: currentColor; }
+.bottom-nav button span { font-size: 10.5px; }
 .bottom-nav button.active { color: var(--accent); }
 
 .modal-overlay, .loader-overlay {
