@@ -54,10 +54,21 @@ body.dark {
   --dock-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
 }
 
+/* Запрет системного выделения текста и поиска Google при касании элементов интерфейса */
 * {
   box-sizing: border-box;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
   -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Разрешаем выделение и ввод только внутри полей форм */
+input, textarea, select {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 body {
@@ -74,7 +85,6 @@ body {
 
 .hidden { display: none !important; }
 
-/* Верхняя стеклянная шапка */
 .app-header {
   position: sticky;
   top: 0;
@@ -107,7 +117,6 @@ body {
   -webkit-text-fill-color: transparent;
 }
 
-/* Анимированная кнопка "+" одинакового размера с другими кнопками */
 .add-plus-btn {
   background: var(--accent-grad) !important;
   color: #fff !important;
@@ -129,9 +138,7 @@ body {
   }
 }
 
-.notif-btn {
-  position: relative;
-}
+.notif-btn { position: relative; }
 
 .bell-icon {
   font-size: 16px;
@@ -140,9 +147,7 @@ body {
   transform-origin: 50% 10%;
 }
 
-.bell-ringing {
-  animation: bellSwing 1.8s ease-in-out infinite;
-}
+.bell-ringing { animation: bellSwing 1.8s ease-in-out infinite; }
 
 @keyframes bellSwing {
   0%, 100% { transform: rotate(0deg); }
@@ -195,7 +200,6 @@ body {
   border-left-color: var(--danger);
   background: var(--danger-bg);
 }
-
 .container {
   padding: 12px 14px;
   max-width: 720px;
@@ -213,12 +217,8 @@ body {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-.row {
-  display: flex;
-  align-items: center;
-}
+.row { display: flex; align-items: center; }
 
-/* Лента Stories */
 .stories-bar {
   display: flex;
   gap: 12px;
@@ -299,7 +299,6 @@ body {
   width: 100%;
 }
 
-/* Bento-карточки */
 .card {
   background: var(--card-bg);
   backdrop-filter: blur(12px);
@@ -312,11 +311,8 @@ body {
   transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 
-.card.urgent-border {
-  border-left: 4px solid var(--danger);
-}
+.card.urgent-border { border-left: 4px solid var(--danger); }
 
-/* Полное мигание просроченной карточки */
 @keyframes cardUrgentBlink {
   0%, 100% {
     background-color: var(--card-bg);
@@ -367,6 +363,23 @@ body {
   padding-top: 12px;
   border-top: 1px solid var(--border);
   cursor: default;
+}
+
+.linked-case-box {
+  background: var(--accent-soft);
+  border: 1px solid rgba(0, 102, 255, 0.25);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+}
+
+.linked-case-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
 }
 
 .koap-advice-banner {
@@ -508,7 +521,6 @@ body {
   border-color: var(--danger);
 }
 
-/* Большой единый табель-график дежурств и событий */
 .main-roster-card {
   padding: 16px;
   border: 1.5px solid rgba(0, 102, 255, 0.22);
@@ -521,9 +533,7 @@ body {
   background: var(--card-solid);
 }
 
-.big-roster .roster-table {
-  font-size: 14px;
-}
+.big-roster .roster-table { font-size: 14px; }
 
 .big-roster .roster-table th,
 .big-roster .roster-table td {
@@ -589,15 +599,20 @@ body {
   background: rgba(239, 68, 68, 0.05);
 }
 
-.roster-cell {
-  cursor: pointer;
-  font-weight: 800;
-  font-size: 14px;
-  user-select: none;
-  transition: background-color 0.15s;
+.roster-table th.today-col {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-bottom: 2px solid var(--accent);
 }
 
-.roster-cell:hover { outline: 2px solid var(--accent); }
+.roster-table td.today-col {
+  box-shadow: inset 0 0 0 1.5px rgba(0, 102, 255, 0.35);
+}
+
+.roster-cell {
+  font-weight: 800;
+  font-size: 14px;
+}
 
 .cell-duty { background: var(--accent-soft) !important; color: var(--accent); }
 .cell-vacation { background: var(--success-bg) !important; color: var(--success); }
@@ -605,7 +620,6 @@ body {
 .cell-training { background: var(--purple-bg) !important; color: var(--purple); }
 .cell-important { background: var(--danger-bg) !important; color: var(--danger); }
 .cell-day_off { background: rgba(156, 163, 175, 0.22) !important; color: var(--text); }
-
 label {
   display: block;
   font-size: 12px;
@@ -744,19 +758,91 @@ button.small {
   border: 1px solid var(--border);
 }
 
-.progress-bg {
-  width: 100%;
-  height: 9px;
-  background: var(--input-bg);
-  border-radius: 6px;
-  overflow: hidden;
-  margin-top: 10px;
+/* Современная визуализация нагрузки */
+.wl-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
 }
 
-.progress-fill {
+.wl-ring-wrap {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wl-ring-svg {
+  width: 54px;
+  height: 54px;
+  transform: rotate(-90deg);
+}
+
+.wl-ring-bg {
+  fill: none;
+  stroke: var(--input-bg);
+  stroke-width: 5;
+}
+
+.wl-ring-fg {
+  fill: none;
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wl-ring-text {
+  position: absolute;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.wl-stacked-bar {
+  width: 100%;
+  height: 10px;
+  background: var(--input-bg);
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+  margin-top: 10px;
+  border: 1px solid var(--border);
+}
+
+.wl-seg-actual {
   height: 100%;
-  border-radius: 6px;
-  transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  background: var(--accent-grad);
+  transition: width 0.45s ease;
+}
+
+.wl-seg-bonus {
+  height: 100%;
+  background: repeating-linear-gradient(
+    45deg,
+    #10b981,
+    #10b981 5px,
+    #34d399 5px,
+    #34d399 10px
+  );
+  transition: width 0.45s ease;
+}
+
+.wl-seg-over {
+  height: 100%;
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  transition: width 0.45s ease;
+}
+
+.wl-legend {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-meta);
+  margin-top: 5px;
 }
 
 .user-item {
@@ -772,7 +858,6 @@ button.small {
   box-shadow: var(--shadow);
 }
 
-/* Парящая стеклянная нижняя панель (Floating Glass Dock) */
 .bottom-nav {
   position: fixed;
   bottom: max(12px, env(safe-area-inset-bottom));
@@ -827,7 +912,6 @@ button.small {
   transform: translateY(-1px) scale(1.06);
 }
 
-/* Модальные шторки */
 .modal-overlay, .loader-overlay {
   position: fixed;
   inset: 0;
@@ -891,3 +975,43 @@ button.small {
 }
 
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Современный водяной знак */
+.app-watermark {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 18px 12px 10px 12px;
+  pointer-events: none;
+}
+
+.wm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--glass-bg);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-size: 11px;
+  letter-spacing: 0.25px;
+  color: var(--text-meta);
+  opacity: 0.72;
+}
+
+.wm-pill strong {
+  font-weight: 700;
+  background: var(--accent-grad);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.wm-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent-grad);
+  opacity: 0.85;
+}
