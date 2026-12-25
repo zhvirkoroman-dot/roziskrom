@@ -15,6 +15,7 @@ let state = {
   manageSubtab: 'control',
   expandedAllDtp: {},
   expandedMyDtp: {},
+  myProfileExpanded: false,
   selectedCalDate: null
 };
 
@@ -25,6 +26,61 @@ document.addEventListener('contextmenu', function(e) {
     e.preventDefault();
   }
 });
+
+function triggerHaptic(ms) {
+  if ('vibrate' in navigator) {
+    try { navigator.vibrate(ms || 15); } catch (e) {}
+  }
+}
+
+function triggerShake(elId) {
+  const node = document.getElementById(elId);
+  if (!node) return;
+  node.classList.remove('shake-anim');
+  void node.offsetWidth;
+  node.classList.add('shake-anim');
+  triggerHaptic(45);
+}
+
+function appendTemplateText(textareaId, text) {
+  const ta = document.getElementById(textareaId);
+  if (!ta) return;
+  const cur = ta.value.trim();
+  ta.value = cur ? (cur + ' ' + text) : text;
+  triggerHaptic(12);
+}
+
+function startVoiceSearch(inputId, callbackFn) {
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRec) {
+    alert('Голосовой ввод не поддерживается вашим браузером.');
+    return;
+  }
+  const input = document.getElementById(inputId);
+  const btn = input ? input.parentElement.querySelector('.voice-btn') : null;
+  const recognition = new SpeechRec();
+  recognition.lang = 'ru-RU';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+
+  if (btn) btn.classList.add('recording');
+  triggerHaptic(20);
+
+  recognition.onresult = function(event) {
+    const transcript = event.results[0][0].transcript;
+    if (input) {
+      input.value = transcript;
+      if (typeof callbackFn === 'function') callbackFn();
+    }
+  };
+  recognition.onerror = function() {
+    if (btn) btn.classList.remove('recording');
+  };
+  recognition.onend = function() {
+    if (btn) btn.classList.remove('recording');
+  };
+  recognition.start();
+}
 
 function el(tag, props, children) {
   const node = document.createElement(tag);
@@ -54,6 +110,13 @@ function clearBox(id) {
   const box = document.getElementById(id);
   while (box.firstChild) box.removeChild(box.firstChild);
   return box;
+}
+
+function renderSkeletons(containerId, count) {
+  const box = clearBox(containerId);
+  for (let i = 0; i < (count || 4); i++) {
+    box.appendChild(el('div', { className: 'skeleton-card' }));
+  }
 }
 
 function normalizeDateStr(val) {
@@ -132,21 +195,61 @@ function isRussianHoliday(dateStr) {
   return day === 0 || day === 6;
 }
 
+/* Перенос окончания срока на ближайший рабочий день (ст. 4.8 КоАП РФ) */
+function adjustDeadlineArt48(dateStr) {
+  let cur = normalizeDateStr(dateStr);
+  if (!cur) return '';
+  let guard = 0;
+  while (isRussianHoliday(cur) && guard < 14) {
+    cur = addDaysToDateStr(cur, 1);
+    guard++;
+  }
+  return cur;
+}
+
+function getKoapExactDates(dtpDateStr, initDateStr) {
+  const normInit = normalizeDateStr(initDateStr);
+  const normDtp = normalizeDateStr(dtpDateStr);
+  let oneMonthEnd = '';
+  let max91End = '';
+
+  if (normInit) {
+    const d = new Date(normInit + 'T12:00:00');
+    if (!isNaN(d)) {
+      d.setMonth(d.getMonth() + 1);
+      const rawMonth = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      oneMonthEnd = adjustDeadlineArt48(rawMonth);
+    }
+  }
+  if (normDtp) {
+    const raw91 = addDaysToDateStr(normDtp, 91);
+    max91End = adjustDeadlineArt48(raw91);
+  }
+  return { oneMonthEnd: oneMonthEnd, max91End: max91End };
+}
+
 function calculateKuspDeadline(kuspDateStr, effectiveStage) {
   const normDate = normalizeDateStr(kuspDateStr);
-  const deadlineStr = addDaysToDateStr(normDate, 7);
+  const rawDeadline = addDaysToDateStr(normDate, 7);
+  const deadlineStr = adjustDeadlineArt48(rawDeadline);
+
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const startDate = normDate ? new Date(normDate + 'T00:00:00') : now;
+  const elapsedDays = Math.max(0, Math.round((now - startDate) / (1000 * 60 * 60 * 24)));
+  const progressPct = Math.min(100, Math.round((elapsedDays / 7) * 100));
+
   if (!normDate || effectiveStage !== 'На рассмотрении') {
     return {
       deadlineStr: deadlineStr,
       daysLeft: null,
       overdue: false,
       nearDeadline: false,
+      progressPct: 100,
       reason: effectiveStage === 'На рассмотрении' ? 'Срок 7 дней' : ('Решение: ' + effectiveStage)
     };
   }
 
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
   const dlDate = new Date(deadlineStr + 'T00:00:00');
   const daysLeft = Math.round((dlDate - now) / (1000 * 60 * 60 * 24));
 
@@ -156,6 +259,7 @@ function calculateKuspDeadline(kuspDateStr, effectiveStage) {
       daysLeft: daysLeft,
       overdue: true,
       nearDeadline: false,
+      progressPct: 100,
       reason: 'Просрочен срок 7 дн. (на ' + Math.abs(daysLeft) + ' дн.)'
     };
   }
@@ -165,6 +269,7 @@ function calculateKuspDeadline(kuspDateStr, effectiveStage) {
       daysLeft: daysLeft,
       overdue: false,
       nearDeadline: true,
+      progressPct: progressPct,
       reason: daysLeft === 0 ? 'Сегодня истекает 7-й день!' : 'Завтра истекает 7-й день'
     };
   }
@@ -173,11 +278,11 @@ function calculateKuspDeadline(kuspDateStr, effectiveStage) {
     daysLeft: daysLeft,
     overdue: false,
     nearDeadline: false,
+    progressPct: progressPct,
     reason: 'Осталось ' + daysLeft + ' дн. (до ' + formatDateRu(deadlineStr) + ')'
   };
 }
 
-/* Этап согласно КоАП РФ считается СТРОГО автоматически от дат */
 function calculateKoapStatus(dtpDateStr, initDateStr, trueStatus) {
   const now = new Date();
   now.setHours(0, 0, 0, 0);
@@ -207,10 +312,14 @@ function calculateKoapStatus(dtpDateStr, initDateStr, trueStatus) {
     koapStage = 'Продлено';
   }
 
+  const progressPct = Math.min(100, Math.max(0, Math.round((daysSinceDtp / 91) * 100)));
+
   if (trueStatus === 'Окончено') {
     return {
       status: koapStage,
       exceeded: false,
+      progressPct: 100,
+      daysSinceDtp: daysSinceDtp,
       reason: 'Дело окончено',
       advice: ''
     };
@@ -220,6 +329,8 @@ function calculateKoapStatus(dtpDateStr, initDateStr, trueStatus) {
     return {
       status: 'Окончено',
       exceeded: true,
+      progressPct: 100,
+      daysSinceDtp: daysSinceDtp,
       reason: 'Свыше 91 дня (' + daysSinceDtp + ' дн.)',
       advice: 'Этап производства («' + trueStatus + '») не соответствует КоАП РФ: прошло ' + daysSinceDtp + ' дн. с даты ДТП (предельный срок 91 день истёк, дело должно быть окончено).'
     };
@@ -229,6 +340,8 @@ function calculateKoapStatus(dtpDateStr, initDateStr, trueStatus) {
     return {
       status: 'Продлено',
       exceeded: true,
+      progressPct: progressPct,
+      daysSinceDtp: daysSinceDtp,
       reason: 'Превышен 1 месяц!',
       advice: 'Этап производства («Возбуждено») не соответствует КоАП РФ: прошёл 1 месяц с даты возбуждения (' + formatDateRu(normInit) + '), необходимо перевести в «Продлено» или «Окончено».'
     };
@@ -237,9 +350,24 @@ function calculateKoapStatus(dtpDateStr, initDateStr, trueStatus) {
   return {
     status: koapStage,
     exceeded: false,
+    progressPct: progressPct,
+    daysSinceDtp: daysSinceDtp,
     reason: koapStage === 'Продлено' ? 'Продлено в срок (до 91 дн.)' : 'В пределах 1 месяца',
     advice: ''
   };
+}
+
+function buildTimelinePill(progressPct, isOverdue, isDone) {
+  let color = '#10b981';
+  if (isDone) color = '#6b7280';
+  else if (isOverdue) color = '#ef4444';
+  else if (progressPct >= 75) color = '#f59e0b';
+
+  return el('div', { className: 'deadline-pill-wrap' }, new Array(
+    el('div', { className: 'deadline-pill-track' }, new Array(
+      el('div', { className: 'deadline-pill-fill', style: 'width:' + progressPct + '%; background:' + color + ';' })
+    ))
+  ));
 }
 function parseRecord(t) {
   let meta = {};
@@ -302,6 +430,7 @@ function parseRecord(t) {
   const curStatus = meta.curStatus || 'Не назначено';
   const mechanism = meta.mechanism || 'Отказ';
   const koap = calculateKoapStatus(dtpDate, initDate, trueStatus);
+  const exactDates = getKoapExactDates(dtpDate, initDate);
 
   return Object.assign({}, t, {
     recordKind: 'dtp',
@@ -317,8 +446,12 @@ function parseRecord(t) {
     mechanism: mechanism,
     koapStatus: koap.status,
     koapExceeded: koap.exceeded,
+    koapProgress: koap.progressPct,
+    koapDaysPassed: koap.daysSinceDtp,
     koapReason: koap.reason,
     koapAdvice: koap.advice,
+    oneMonthEnd: exactDates.oneMonthEnd,
+    max91End: exactDates.max91End,
     cleanDesc: cleanDesc
   });
 }
@@ -522,7 +655,7 @@ function checkAllNotifications() {
             id: t.task_id,
             urgent: false,
             title: 'ДТП № ' + t.dtpNum + ' — требуется продление',
-            text: (daysLeft === 1 ? 'Завтра истекает 1 месяц' : 'Сегодня истекает 1 месяц') + ' с возбуждения (' + formatDateRu(t.initDate) + ').',
+            text: (daysLeft === 1 ? 'Завтра истекает 1 месяц' : 'Сегодня истекает 1 месяц') + ' с возбуждения (срок по ст. 4.8 КоАП РФ: ' + formatDateRu(t.oneMonthEnd) + ').',
             inspector: inspectorName
           });
         } else if (daysLeft < 0) {
@@ -550,7 +683,7 @@ function checkAllNotifications() {
             id: t.task_id,
             urgent: false,
             title: 'ДТП № ' + t.dtpNum + ' — истекает 91 день',
-            text: (daysTo91 === 1 ? 'Завтра наступает 91-й день' : 'Сегодня 91-й день') + ' с даты ДТП (' + formatDateRu(t.dtpDate) + ').',
+            text: (daysTo91 === 1 ? 'Завтра наступает 91-й день' : 'Сегодня 91-й день') + ' (предельный срок по ст. 4.8 КоАП РФ: ' + formatDateRu(t.max91End) + ').',
             inspector: inspectorName
           });
         } else if (daysTo91 < 0) {
@@ -724,12 +857,18 @@ function closeNotifModal() {
 }
 
 function previewKoapStatus() {
+  const dtpVal = document.getElementById('t-dtp-date').value;
+  const initVal = document.getElementById('t-init-date').value;
   const trueSt = document.getElementById('t-true-status').value;
-  const koap = calculateKoapStatus(
-    document.getElementById('t-dtp-date').value,
-    document.getElementById('t-init-date').value,
-    trueSt
-  );
+
+  const koap = calculateKoapStatus(dtpVal, initVal, trueSt);
+  const exact = getKoapExactDates(dtpVal, initVal);
+
+  const calcBox = document.getElementById('t-koap-calc-dates');
+  if (calcBox) {
+    calcBox.textContent = '📅 Ст. 4.8 КоАП РФ: 1 мес. истекает ' + formatDateRu(exact.oneMonthEnd) + ' • 91 день истекает ' + formatDateRu(exact.max91End);
+  }
+
   const box = document.getElementById('t-koap-preview');
   box.textContent = koap.status;
   box.classList.toggle('exceeded', koap.exceeded);
@@ -775,7 +914,7 @@ function setupSwipeNavigation() {
 
   const wrapper = document.getElementById('swipe-wrapper');
   wrapper.addEventListener('touchstart', function(e) {
-    if (e.target.closest('.stories-bar') || e.target.closest('.chips-row') || e.target.closest('.roster-wrap')) {
+    if (e.target.closest('.stories-bar') || e.target.closest('.chips-row') || e.target.closest('.roster-wrap') || e.target.closest('.swipe-dtp-item')) {
       touchStartX = 0;
       return;
     }
@@ -815,6 +954,7 @@ function setupSwipeNavigation() {
 function toggleTheme() {
   const isDark = document.body.classList.toggle('dark');
   localStorage.setItem('pwa_theme', isDark ? 'dark' : 'light');
+  triggerHaptic(12);
 }
 
 function showLoginScreen(errorMsg) {
@@ -830,6 +970,7 @@ function showLoginScreen(errorMsg) {
   if (errorMsg) {
     errEl.textContent = errorMsg;
     errEl.classList.remove('hidden');
+    triggerShake('login-id-input');
   } else {
     errEl.classList.add('hidden');
   }
@@ -853,7 +994,13 @@ function logout() {
 }
 
 async function loadData() {
-  showLoader(true);
+  if (!state.tasks.length) {
+    renderSkeletons('tasks-list', 4);
+    renderSkeletons('my-dtp-list', 3);
+  } else {
+    showLoader(true);
+  }
+
   try {
     const res = await fetch(API_URL + '?vk_id=' + encodeURIComponent(state.vkId));
     const data = await res.json();
@@ -915,6 +1062,7 @@ async function postAPI(payload, afterReloadCallback) {
     });
     const result = await res.json();
     if (result.error) throw new Error(result.error);
+    triggerHaptic(18);
     await loadData();
     if (typeof afterReloadCallback === 'function') {
       afterReloadCallback();
@@ -969,6 +1117,7 @@ function renderStories() {
 }
 
 function filterByStory(userId) {
+  triggerHaptic(10);
   const selId = state.deptSubtab === 'dtp' ? 'filter-user' : 'kusp-filter-user';
   const select = document.getElementById(selId);
   select.value = (select.value === String(userId)) ? '' : userId;
@@ -992,6 +1141,7 @@ function populateUserSelects() {
 }
 
 function switchDeptSubtab(sub) {
+  triggerHaptic(10);
   state.deptSubtab = sub;
   document.getElementById('dept-part-dtp').classList.toggle('hidden', sub !== 'dtp');
   document.getElementById('dept-part-kusp').classList.toggle('hidden', sub !== 'kusp');
@@ -1003,6 +1153,7 @@ function switchDeptSubtab(sub) {
 }
 
 function setDtpQuickFilter(type, btn) {
+  triggerHaptic(10);
   state.dtpQuickFilter = type;
   document.querySelectorAll('#dept-part-dtp .chip').forEach(function(c) { c.classList.remove('active'); });
   btn.classList.add('active');
@@ -1010,6 +1161,7 @@ function setDtpQuickFilter(type, btn) {
 }
 
 function setKuspQuickFilter(type, btn) {
+  triggerHaptic(10);
   state.kuspQuickFilter = type;
   document.querySelectorAll('#dept-part-kusp .chip').forEach(function(c) { c.classList.remove('active'); });
   btn.classList.add('active');
@@ -1017,6 +1169,7 @@ function setKuspQuickFilter(type, btn) {
 }
 
 function toggleAllDtpExpand(taskId) {
+  triggerHaptic(8);
   state.expandedAllDtp[taskId] = !state.expandedAllDtp[taskId];
   renderTasks();
 }
@@ -1082,6 +1235,7 @@ function renderTasks() {
     const inspectorName = getUserDisplayName(t.assignee_id);
     const isExpanded = !!state.expandedAllDtp[t.task_id];
     const isOverdue = t.koapExceeded && t.trueStatus !== 'Окончено';
+    const isDone = t.trueStatus === 'Окончено';
     const allowedToEdit = canEditRecord(t.assignee_id);
     const links = getLinkedRecordsForDtp(t);
     const hasLinks = !!(links.linkedKusp || links.linkedOtkaz);
@@ -1098,12 +1252,15 @@ function renderTasks() {
         })
       )),
       el('div', { className: 'row', style: 'gap:6px; flex-shrink:0;' }, new Array(
-        el('span', { className: 'koap-badge' + (isOverdue ? ' exceeded' : ''), text: t.trueStatus }),
+        el('span', { className: 'koap-badge' + (isOverdue ? ' exceeded' : (isDone ? ' success' : '')), text: t.trueStatus }),
         el('span', { style: 'font-size:12px; color:var(--text-meta); padding:0 4px;', text: isExpanded ? '▲' : '▼' })
       ))
     ));
 
-    const cardChildren = new Array(headerRow);
+    const cardChildren = new Array(
+      headerRow,
+      buildTimelinePill(t.koapProgress, isOverdue, isDone)
+    );
 
     if (isExpanded) {
       const statusSel = el('select', {
@@ -1122,6 +1279,11 @@ function renderTasks() {
       }, new Array(
         isOverdue && t.koapAdvice ? el('div', { className: 'koap-advice-banner', text: '⚠️ ' + t.koapAdvice }) : null,
         buildLinkedCaseBlock(t),
+        el('div', {
+          className: 'meta',
+          style: 'font-size:11.5px; margin-bottom:8px;',
+          text: '📅 Ст. 4.8 КоАП РФ: 1 мес. до ' + formatDateRu(t.oneMonthEnd) + ' • 91 день до ' + formatDateRu(t.max91End) + ' (прошло ' + t.koapDaysPassed + ' дн.)'
+        }),
         el('div', { className: 'stages-compare-box' }, new Array(
           el('div', { className: 'stage-col' + (isOverdue ? ' mismatch' : '') }, new Array(
             el('div', { className: 'dtp-field-label', text: 'Этап производства' }),
@@ -1200,6 +1362,7 @@ function renderDeptKusp() {
     const inspectorName = getUserDisplayName(k.assignee_id);
     const linkInfo = getKuspLinkedState(k);
     const dl = linkInfo.deadlineInfo;
+    const isDone = linkInfo.effectiveStage !== 'На рассмотрении';
     const allowedToEdit = canEditRecord(k.assignee_id);
 
     let linkTag = null;
@@ -1227,7 +1390,7 @@ function renderDeptKusp() {
         )),
         el('div', { className: 'row', style: 'gap:6px;' }, new Array(
           el('span', {
-            className: 'koap-badge' + (dl.overdue ? ' exceeded' : (linkInfo.effectiveStage !== 'На рассмотрении' ? ' success' : '')),
+            className: 'koap-badge' + (dl.overdue ? ' exceeded' : (isDone ? ' success' : '')),
             text: linkInfo.effectiveStage
           }),
           allowedToEdit ? el('button', { className: 'icon-btn', text: '✎', onclick: function() { openKuspModal(k.task_id); } }) : null
@@ -1235,7 +1398,8 @@ function renderDeptKusp() {
       )),
       dl.overdue ? el('div', { className: 'koap-advice-banner', text: '⚠️ ' + dl.reason }) : null,
       linkTag ? el('div', { style: 'margin-bottom:6px;' }, new Array(linkTag)) : null,
-      k.cleanDesc ? el('div', { className: 'meta', text: k.cleanDesc }) : null
+      k.cleanDesc ? el('div', { className: 'meta', text: k.cleanDesc }) : null,
+      buildTimelinePill(dl.progressPct, dl.overdue, isDone)
     )));
   });
 }
@@ -1280,6 +1444,7 @@ function updateDtpQuickField(taskId, fieldName, newValue) {
   });
 }
 function switchMySubtab(sub) {
+  triggerHaptic(10);
   state.mySubtab = sub;
   document.getElementById('my-subtab-dtp').classList.toggle('hidden', sub !== 'dtp');
   document.getElementById('my-subtab-kusp').classList.toggle('hidden', sub !== 'kusp');
@@ -1293,14 +1458,46 @@ function switchMySubtab(sub) {
 }
 
 function toggleMyDtpExpand(taskId) {
+  triggerHaptic(8);
   state.expandedMyDtp[taskId] = !state.expandedMyDtp[taskId];
   renderMyCabinet();
 }
 
+function toggleMyProfileExpand() {
+  triggerHaptic(10);
+  state.myProfileExpanded = !state.myProfileExpanded;
+  renderMyCabinet();
+}
+
+function attachCardSwipeActions(cardNode, dtpObj) {
+  let sx = 0;
+  let sy = 0;
+  cardNode.addEventListener('touchstart', function(e) {
+    sx = e.changedTouches.item(0).screenX;
+    sy = e.changedTouches.item(0).screenY;
+  }, { passive: true });
+
+  cardNode.addEventListener('touchend', function(e) {
+    if (!sx) return;
+    const dx = e.changedTouches.item(0).screenX - sx;
+    const dy = e.changedTouches.item(0).screenY - sy;
+    sx = 0;
+    if (Math.abs(dx) > 75 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      if (dx < 0) {
+        const nextMap = { 'Возбуждено': 'Продлено', 'Продлено': 'Окончено' };
+        const nextSt = nextMap[dtpObj.trueStatus];
+        if (nextSt && confirm('Перевести ДТП № ' + dtpObj.dtpNum + ' в этап «' + nextSt + '»?')) {
+          updateDtpQuickField(dtpObj.task_id, 'trueStatus', nextSt);
+        }
+      } else {
+        openEditModal(dtpObj.task_id);
+      }
+    }
+  }, { passive: true });
+}
+
 function renderMyCabinet() {
   if (!state.currentUser) return;
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
   const todayStr = getTodayLocalStr();
   const tomorrowStr = addDaysToDateStr(todayStr, 1);
 
@@ -1331,17 +1528,13 @@ function renderMyCabinet() {
   const nearDeadlines = new Array();
   allMyDtp.forEach(function(t) {
     if (t.trueStatus === 'Окончено') return;
-    if (t.trueStatus === 'Возбуждено' && t.initDate) {
-      const limit = new Date(t.initDate + 'T00:00:00');
-      limit.setMonth(limit.getMonth() + 1);
-      const limitStr = limit.getFullYear() + '-' + String(limit.getMonth() + 1).padStart(2, '0') + '-' + String(limit.getDate()).padStart(2, '0');
-      if (limitStr === todayStr) nearDeadlines.push('Сегодня истекает 1 мес. по ДТП № ' + t.dtpNum);
-      else if (limitStr === tomorrowStr) nearDeadlines.push('Завтра истекает 1 мес. по ДТП № ' + t.dtpNum);
+    if (t.trueStatus === 'Возбуждено' && t.oneMonthEnd) {
+      if (t.oneMonthEnd === todayStr) nearDeadlines.push('Сегодня истекает 1 мес. по ДТП № ' + t.dtpNum);
+      else if (t.oneMonthEnd === tomorrowStr) nearDeadlines.push('Завтра истекает 1 мес. по ДТП № ' + t.dtpNum);
     }
-    if (t.dtpDate) {
-      const d91Str = addDaysToDateStr(t.dtpDate, 91);
-      if (d91Str === todayStr) nearDeadlines.push('Сегодня 91-й день по ДТП № ' + t.dtpNum);
-      else if (d91Str === tomorrowStr) nearDeadlines.push('Завтра 91-й день по ДТП № ' + t.dtpNum);
+    if (t.max91End) {
+      if (t.max91End === todayStr) nearDeadlines.push('Сегодня 91-й день по ДТП № ' + t.dtpNum);
+      else if (t.max91End === tomorrowStr) nearDeadlines.push('Завтра 91-й день по ДТП № ' + t.dtpNum);
     }
   });
 
@@ -1359,16 +1552,35 @@ function renderMyCabinet() {
     else if (o.forceDate === tomorrowStr) nearDeadlines.push('Завтра вступает в силу Отказник № ' + o.otkazNum);
   });
 
+  /* Компактный профиль: иконка с инициалами + дежурство + дедлайны; ФИО/статистика — по клику на иконку */
   const cleanMyName = getCleanUserName(state.currentUser);
   const statusCard = clearBox('my-status-card');
+
+  const avatarBtn = el('div', {
+    className: 'post-avatar',
+    style: 'cursor:pointer; box-shadow: 0 2px 8px rgba(0,102,255,0.2);',
+    title: 'Нажмите, чтобы показать/скрыть данные профиля',
+    text: getInitials(cleanMyName),
+    onclick: toggleMyProfileExpand
+  });
+
+  const leftCol = new Array(avatarBtn);
+  if (state.myProfileExpanded) {
+    leftCol.push(el('div', null, new Array(
+      el('div', { className: 'card-title', text: cleanMyName }),
+      el('div', { className: 'meta', text: getRoleLabel(state.currentUser.role) + ' • ДТП: ' + allMyDtp.length + ' • КУСП: ' + allMyKusp.length + ' • Отказников: ' + myOtkaz.length })
+    )));
+  } else {
+    leftCol.push(el('span', {
+      className: 'meta',
+      style: 'font-size:11.5px; cursor:pointer;',
+      text: '👤 Профиль ▾',
+      onclick: toggleMyProfileExpand
+    }));
+  }
+
   statusCard.appendChild(el('div', { className: 'row', style: 'justify-content:space-between; flex-wrap:wrap; gap:8px;' }, new Array(
-    el('div', { className: 'post-author' }, new Array(
-      el('div', { className: 'post-avatar', text: getInitials(cleanMyName) }),
-      el('div', null, new Array(
-        el('div', { className: 'card-title', text: cleanMyName }),
-        el('div', { className: 'meta', text: getRoleLabel(state.currentUser.role) + ' • ДТП: ' + allMyDtp.length + ' • КУСП: ' + allMyKusp.length + ' • Отказников: ' + myOtkaz.length })
-      ))
-    )),
+    el('div', { className: 'post-author' }, leftCol),
     dutyBadge
   )));
 
@@ -1396,6 +1608,7 @@ function renderMyCabinet() {
     )));
   }
 
+  /* 1. Мои ДТП */
   const filterEl = document.getElementById('my-dtp-status-filter');
   const statusFilter = filterEl ? filterEl.value : 'active_only';
 
@@ -1414,6 +1627,7 @@ function renderMyCabinet() {
     visibleMyDtp.forEach(function(t) {
       const isExpanded = !!state.expandedMyDtp[t.task_id];
       const isOverdue = t.koapExceeded && t.trueStatus !== 'Окончено';
+      const isDone = t.trueStatus === 'Окончено';
       const links = getLinkedRecordsForDtp(t);
       const hasLinks = !!(links.linkedKusp || links.linkedOtkaz);
 
@@ -1426,12 +1640,15 @@ function renderMyCabinet() {
           el('div', { className: 'compact-sub-meta', text: 'ДТП № ' + t.dtpNum + ' • ' + formatDateRu(t.dtpDate) + (hasLinks ? ' • 🔗 Единое дело' : '') })
         )),
         el('div', { className: 'row', style: 'gap:6px; flex-shrink:0;' }, new Array(
-          el('span', { className: 'koap-badge' + (isOverdue ? ' exceeded' : ''), text: t.trueStatus }),
+          el('span', { className: 'koap-badge' + (isOverdue ? ' exceeded' : (isDone ? ' success' : '')), text: t.trueStatus }),
           el('span', { style: 'font-size:12px; color:var(--text-meta); padding:0 4px;', text: isExpanded ? '▲' : '▼' })
         ))
       ));
 
-      const cardChildren = new Array(headerRow);
+      const cardChildren = new Array(
+        headerRow,
+        buildTimelinePill(t.koapProgress, isOverdue, isDone)
+      );
 
       if (isExpanded) {
         const trueSel = el('select', {
@@ -1467,6 +1684,11 @@ function renderMyCabinet() {
         }, new Array(
           isOverdue && t.koapAdvice ? el('div', { className: 'koap-advice-banner', text: '⚠️ ' + t.koapAdvice }) : null,
           buildLinkedCaseBlock(t),
+          el('div', {
+            className: 'meta',
+            style: 'font-size:11.5px; margin-bottom:8px;',
+            text: '📅 Ст. 4.8 КоАП РФ: 1 мес. до ' + formatDateRu(t.oneMonthEnd) + ' • 91 день до ' + formatDateRu(t.max91End)
+          }),
           el('div', { className: 'stages-compare-box' }, new Array(
             el('div', { className: 'stage-col' + (isOverdue ? ' mismatch' : '') }, new Array(
               el('div', { className: 'dtp-field-label', text: 'Этап производства' }),
@@ -1498,11 +1720,14 @@ function renderMyCabinet() {
         cardChildren.push(detailsBox);
       }
 
-      const cardCls = 'card compact-dtp-card' + (isOverdue ? ' urgent-blink' : '');
-      dtpContainer.appendChild(el('div', { className: cardCls }, cardChildren));
+      const cardCls = 'card compact-dtp-card swipe-dtp-item' + (isOverdue ? ' urgent-blink' : '');
+      const cardEl = el('div', { className: cardCls }, cardChildren);
+      attachCardSwipeActions(cardEl, t);
+      dtpContainer.appendChild(cardEl);
     });
   }
 
+  /* 2. Мои КУСПы */
   const kuspFilterEl = document.getElementById('my-kusp-status-filter');
   const kuspFilter = kuspFilterEl ? kuspFilterEl.value : 'active_only';
   const activeKuspCount = allMyKusp.filter(function(k) { return getKuspLinkedState(k).effectiveStage === 'На рассмотрении'; }).length;
@@ -1522,6 +1747,7 @@ function renderMyCabinet() {
     visibleMyKusp.forEach(function(k) {
       const linkInfo = getKuspLinkedState(k);
       const dl = linkInfo.deadlineInfo;
+      const isDone = linkInfo.effectiveStage !== 'На рассмотрении';
       const cardCls = 'card' + (dl.overdue ? ' urgent-blink' : (dl.nearDeadline ? ' urgent-border' : ''));
 
       let linkBadge = null;
@@ -1539,7 +1765,7 @@ function renderMyCabinet() {
           )),
           el('div', { className: 'row', style: 'gap:6px;' }, new Array(
             el('span', {
-              className: 'koap-badge' + (dl.overdue ? ' exceeded' : (linkInfo.effectiveStage !== 'На рассмотрении' ? ' success' : '')),
+              className: 'koap-badge' + (dl.overdue ? ' exceeded' : (isDone ? ' success' : '')),
               text: linkInfo.effectiveStage
             }),
             el('button', { className: 'icon-btn', text: '✎', onclick: function() { openKuspModal(k.task_id); } })
@@ -1547,11 +1773,13 @@ function renderMyCabinet() {
         )),
         dl.overdue ? el('div', { className: 'koap-advice-banner', text: '⚠️ ' + dl.reason }) : null,
         linkBadge ? el('div', { style: 'margin-bottom:6px;' }, new Array(linkBadge)) : null,
-        k.cleanDesc ? el('div', { className: 'meta', text: k.cleanDesc }) : null
+        k.cleanDesc ? el('div', { className: 'meta', text: k.cleanDesc }) : null,
+        buildTimelinePill(dl.progressPct, dl.overdue, isDone)
       )));
     });
   }
 
+  /* 3. Отказники */
   const activeOtkazCount = myOtkaz.filter(function(o) { return o.forceDate && todayStr >= o.forceDate; }).length;
   document.getElementById('otkaz-badge-count').textContent = activeOtkazCount > 0 ? '(' + activeOtkazCount + ')' : '';
 
@@ -1585,6 +1813,7 @@ function renderMyCabinet() {
     });
   }
 
+  /* 4. Поручения */
   document.getElementById('orders-badge-count').textContent = activeOrders.length > 0 ? '(' + activeOrders.length + ')' : '';
   const ordersContainer = clearBox('my-orders-list');
 
@@ -1841,7 +2070,7 @@ function openOtkazModalWithPrefill(prefill) {
 function autoFillOtkazForceDate() {
   const issueVal = document.getElementById('o-issue-date').value;
   if (!issueVal) return;
-  document.getElementById('o-force-date').value = addDaysToDateStr(issueVal, 10);
+  document.getElementById('o-force-date').value = adjustDeadlineArt48(addDaysToDateStr(issueVal, 10));
 }
 
 function closeOtkazModal() {
@@ -1905,6 +2134,7 @@ function deleteCurrentOtkaz() {
 }
 
 function switchManageSubtab(sub) {
+  triggerHaptic(10);
   state.manageSubtab = sub;
   document.getElementById('manage-sub-control').classList.toggle('hidden', sub !== 'control');
   document.getElementById('manage-sub-assign').classList.toggle('hidden', sub !== 'assign');
@@ -1913,6 +2143,37 @@ function switchManageSubtab(sub) {
   document.getElementById('manage-btn-control').classList.toggle('secondary', sub !== 'control');
   document.getElementById('manage-btn-assign').classList.toggle('secondary', sub !== 'assign');
   document.getElementById('manage-btn-team').classList.toggle('secondary', sub !== 'team');
+}
+
+function copyDailyDepartmentReport() {
+  const todayStr = getTodayLocalStr();
+  const dtps = getAllDtp();
+  const activeDtp = dtps.filter(function(t) { return t.trueStatus !== 'Окончено'; });
+  const overdueDtp = activeDtp.filter(function(t) { return t.koapExceeded; });
+  const kusps = getAllKusp().filter(function(k) { return getKuspLinkedState(k).effectiveStage === 'На рассмотрении'; });
+  const overdueKusp = kusps.filter(function(k) { return getKuspLinkedState(k).deadlineInfo.overdue; });
+  const dutyUsers = state.schedule
+    .filter(function(s) { return s.type === 'duty' && normalizeDateStr(s.date) === todayStr; })
+    .map(function(s) { return getUserDisplayName(s.vk_id); });
+
+  const report = new Array(
+    '📊 СВОДКА «МОЙ РОЗЫСК» за ' + formatDateRu(todayStr),
+    '🚓 На дежурстве: ' + (dutyUsers.length ? dutyUsers.join(', ') : 'не назначено'),
+    '🚗 ДТП в производстве: ' + activeDtp.length + ' (просрочено по КоАП: ' + overdueDtp.length + ')',
+    '📋 КУСП на рассмотрении: ' + kusps.length + ' (просрочено 7 дн.: ' + overdueKusp.length + ')',
+    '📄 Отказников в базе: ' + getAllOtkaz().length
+  ).join('\n');
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(report).then(function() {
+      triggerHaptic(25);
+      alert('✅ Сводка скопирована в буфер обмена:\n\n' + report);
+    }).catch(function() {
+      prompt('Скопируйте сводку:', report);
+    });
+  } else {
+    prompt('Скопируйте сводку:', report);
+  }
 }
 
 function renderManageTab() {
@@ -2238,7 +2499,26 @@ function renderTeam() {
     )));
   });
 }
-/* === ВКЛАДКА НАГРУЗКА (современная визуализация + редактирование только старшим инспектором) === */
+/* === ВКЛАДКА НАГРУЗКА (визуализация + статусы Лентяй / Работяга / Мастер / Легенда + редактирование только старшим) === */
+function getWorkloadRank(effectiveLoad, avgLoad) {
+  if (avgLoad <= 0) {
+    return effectiveLoad > 0
+      ? { label: '🛠️ Работяга', cls: 'rank-worker' }
+      : { label: '🐢 Лентяй', cls: 'rank-sloth' };
+  }
+  const ratio = effectiveLoad / avgLoad;
+  if (ratio < 0.65) {
+    return { label: '🐢 Лентяй', cls: 'rank-sloth' };
+  }
+  if (ratio <= 1.05) {
+    return { label: '🛠️ Работяга', cls: 'rank-worker' };
+  }
+  if (ratio <= 1.25) {
+    return { label: '⚡ Мастер', cls: 'rank-master' };
+  }
+  return { label: '👑 Легенда', cls: 'rank-legend' };
+}
+
 function createSvgRing(percent, color, labelText) {
   const svgNS = 'http://w3.org';
   const radius = 21;
@@ -2340,6 +2620,7 @@ function renderWorkload() {
     const bonusPct = Math.max(0, totalPct - actualPct);
     const isOverloaded = s.effectiveLoad > avgLoad * 1.2 && s.effectiveLoad > 0;
     const ringColor = isOverloaded ? '#ef4444' : '#0066ff';
+    const rank = getWorkloadRank(s.effectiveLoad, avgLoad);
 
     const metaText = 'Факт ДТП: ' + s.actualCount + (s.absentDays > 0 ? ' • Коэф. отсутствия: +' + s.bonusLoad.toFixed(1) : ' • Без пропусков');
 
@@ -2355,7 +2636,10 @@ function renderWorkload() {
         el('div', { className: 'post-author' }, new Array(
           el('div', { className: 'post-avatar', text: getInitials(cleanName) }),
           el('div', null, new Array(
-            el('div', { className: 'card-title', text: cleanName + (s.user.role === 'admin' ? ' ⭐' : '') }),
+            el('div', { className: 'row', style: 'flex-wrap:wrap; gap:4px;' }, new Array(
+              el('span', { className: 'card-title', text: cleanName + (s.user.role === 'admin' ? ' ⭐' : '') }),
+              el('span', { className: 'rank-badge ' + rank.cls, text: rank.label })
+            )),
             el('div', { className: 'meta', text: metaText })
           ))
         )),
@@ -2720,6 +3004,7 @@ function submitTask(e) {
   });
 
   if (duplicate) {
+    triggerShake('t-dtp-num');
     alert('Запрет дублирования! Карточка ДТП № ' + dtpNum + ' от ' + formatDateRu(dtpDate) + ' уже существует в базе (ответственный: ' + getUserDisplayName(duplicate.assignee_id) + ').');
     return;
   }
@@ -2792,6 +3077,7 @@ function removeUser(targetId, name) {
 }
 
 function switchTab(tabId, btn) {
+  triggerHaptic(10);
   state.activeTab = tabId;
   document.querySelectorAll('.tab-content').forEach(function(node) { node.classList.remove('active'); });
   document.getElementById('tab-' + tabId).classList.add('active');
