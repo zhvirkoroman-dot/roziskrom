@@ -308,6 +308,15 @@ body {
   font-size: 15px;
   color: var(--accent);
   position: relative;
+  overflow: hidden;
+}
+
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+  display: block;
 }
 
 .story-badge {
@@ -346,6 +355,29 @@ body {
 
 .card.urgent-border { border-left: 4px solid var(--danger); }
 
+/* Цветовая заливка карточек ДТП по текущему статусу (без конфликта с просрочкой) */
+.card.status-gluhar {
+  background: rgba(234, 179, 8, 0.08);
+  border-color: rgba(202, 138, 4, 0.25);
+}
+
+body.dark .card.status-gluhar {
+  background: rgba(234, 179, 8, 0.09);
+  border-color: rgba(234, 179, 8, 0.24);
+}
+
+.card.status-sud {
+  background: rgba(250, 204, 21, 0.24);
+  border-color: rgba(234, 179, 8, 0.55);
+  box-shadow: 0 4px 18px rgba(234, 179, 8, 0.14);
+}
+
+body.dark .card.status-sud {
+  background: rgba(250, 204, 21, 0.2);
+  border-color: rgba(250, 204, 21, 0.48);
+  box-shadow: 0 4px 18px rgba(250, 204, 21, 0.12);
+}
+
 @keyframes cardUrgentBlink {
   0%, 100% {
     background-color: var(--card-bg);
@@ -360,8 +392,8 @@ body {
 }
 
 .card.urgent-blink {
-  animation: cardUrgentBlink 1.3s ease-in-out infinite;
-  border-width: 1.5px;
+  animation: cardUrgentBlink 1.3s ease-in-out infinite !important;
+  border-width: 1.5px !important;
 }
 
 .compact-dtp-card {
@@ -398,7 +430,6 @@ body {
   cursor: default;
 }
 
-/* Визуальная шкала срока (Timeline Pill) в карточках */
 .deadline-pill-wrap {
   margin-top: 8px;
 }
@@ -490,6 +521,7 @@ body {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
 }
 
 .card-title {
@@ -670,6 +702,9 @@ body {
 .cell-vacation { background: var(--success-bg) !important; color: var(--success); }
 .cell-sick { background: var(--warning-bg) !important; color: var(--warning); }
 .cell-training { background: var(--purple-bg) !important; color: var(--purple); }
+.cell-shooting { background: rgba(239, 68, 68, 0.16) !important; color: var(--danger); }
+.cell-phd { background: rgba(14, 165, 233, 0.18) !important; color: #0284c7; }
+body.dark .cell-phd { color: #38bdf8; }
 .cell-important { background: var(--danger-bg) !important; color: var(--danger); }
 .cell-day_off { background: rgba(156, 163, 175, 0.22) !important; color: var(--text); }
 label {
@@ -722,6 +757,32 @@ input:disabled, select:disabled, textarea:disabled {
   color: var(--accent);
   white-space: nowrap;
   cursor: pointer;
+}
+
+.smart-assign-pill {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  margin-top: -4px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: var(--success-bg);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.smart-assign-pill strong {
+  color: var(--success);
+}
+
+.load-more-btn {
+  width: 100%;
+  margin-top: 4px;
+  margin-bottom: 10px;
 }
 
 button {
@@ -818,6 +879,9 @@ button.small {
 
 .type-duty { background: var(--accent-soft); color: var(--accent); }
 .type-training { background: var(--purple-bg); color: var(--purple); }
+.type-shooting { background: rgba(239, 68, 68, 0.14); color: var(--danger); }
+.type-phd { background: rgba(14, 165, 233, 0.16); color: #0284c7; }
+body.dark .type-phd { color: #38bdf8; }
 .type-sick { background: var(--warning-bg); color: var(--warning); }
 .type-vacation { background: var(--success-bg); color: var(--success); }
 .type-day_off { background: rgba(156, 163, 175, 0.16); color: var(--text-meta); }
@@ -938,6 +1002,56 @@ button.small {
   border: 1px solid rgba(245, 158, 11, 0.4);
 }
 body.dark .rank-legend { color: #fbbf24; }
+
+/* Дашборд аналитики раскрываемости */
+.an-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.an-kpi-item {
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 10px 8px;
+  text-align: center;
+}
+
+.an-kpi-num {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.an-kpi-lbl {
+  font-size: 11px;
+  color: var(--text-meta);
+  margin-top: 3px;
+}
+
+.an-split-bar {
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+  background: var(--input-bg);
+  margin: 8px 0 6px 0;
+}
+
+.an-place-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--input-bg);
+  border-radius: 12px;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
 
 .user-item {
   background: var(--card-bg);
