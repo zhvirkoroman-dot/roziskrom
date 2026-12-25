@@ -1,5 +1,4 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycbxdJIrt1lVXns79bqxtSlOgQVHmcwHoNKTA-xyzMlwlWck6jTULFJOyVqi878cHCGdkmg/exec';
-
 const PAGE_LIMIT = 25;
 
 let state = {
@@ -234,7 +233,6 @@ function getCleanUserName(u) {
   if (!u) return '';
   return String(u.full_name || '').replace(/\(?\+?\d[\d\-\(\)\s]{8,}\d\)?/g, '').trim();
 }
-
 function isRussianHoliday(dateStr) {
   const norm = normalizeDateStr(dateStr);
   const mmdd = norm.slice(5, 10);
@@ -1326,13 +1324,12 @@ function getInitials(name) {
   const parts = clean.split(/\s+/);
   return parts.length > 1 ? (parts.at(0).charAt(0) + parts.at(1).charAt(0)).toUpperCase() : clean.slice(0, 2).toUpperCase();
 }
-
 function renderStories() {
   const today = getTodayLocalStr();
   const selectedUser = state.deptSubtab === 'dtp'
     ? document.getElementById('filter-user').value
     : document.getElementById('kusp-filter-user').value;
-  const icons = { duty: '🚓', training: '📚', sick: '🏥', day_off: '⚪', vacation: '🌴', important: '⭐' };
+  const icons = { duty: '🚓', training: '📚', shooting: '🎯', phd: '🧹', sick: '🏥', day_off: '⚪', vacation: '🌴', important: '⭐' };
   const bar = clearBox('stories-bar');
 
   bar.appendChild(el('div', { className: 'story-item', onclick: function() { filterByStory(''); } }, new Array(
@@ -2881,7 +2878,22 @@ function renderTeam() {
           })
         ))
       )),
-      !isSelf ? el('div', { className: 'row', style: 'gap:6px; flex-wrap:wrap; justify-content:flex-end;' }, new Array(
+      !isSelf ? el('div', { className: 'row', style: 'gap:6px; flex-wrap:wrap; justify-content:flex-end;' },
+      new Array(
+        el('button', {
+          className: 'small secondary',
+          text: u.role === 'admin' ? 'Сделать инспектором' : 'Сделать старшим',
+          onclick: function() { toggleRole(u.vk_id, u.role); }
+        }),
+        el('button', {
+          className: 'small danger',
+          text: '✕',
+          onclick: function() { removeUser(u.vk_id, cleanName); }
+        })
+      )) : null
+    )));
+  });
+}
 function switchWorkloadSubtab(sub) {
   triggerHaptic(10);
   document.getElementById('wl-part-load').classList.toggle('hidden', sub !== 'load');
