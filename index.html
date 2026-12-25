@@ -63,8 +63,8 @@
       <!-- Часть 1: Все ДТП -->
       <div id="dept-part-dtp">
         <div class="chips-row">
-          <button class="chip active" onclick="setDtpQuickFilter('all', this)">Все этапы</button>
-          <button class="chip" onclick="setDtpQuickFilter('overdue', this)">⚠ Превышен срок</button>
+          <button id="chip-dtp-all" class="chip active" onclick="setDtpQuickFilter('all', this)">Все этапы</button>
+          <button id="chip-dtp-overdue" class="chip" onclick="setDtpQuickFilter('overdue', this)">⚠ Превышен срок</button>
         </div>
 
         <div class="card" style="padding: 12px;">
@@ -90,8 +90,8 @@
       <!-- Часть 2: КУСПы -->
       <div id="dept-part-kusp" class="hidden">
         <div class="chips-row">
-          <button class="chip active" onclick="setKuspQuickFilter('all', this)">Все этапы</button>
-          <button class="chip" onclick="setKuspQuickFilter('overdue', this)">⚠ Просрочен срок (ст. 28.1 КоАП)</button>
+          <button id="chip-kusp-all" class="chip active" onclick="setKuspQuickFilter('all', this)">Все этапы</button>
+          <button id="chip-kusp-overdue" class="chip" onclick="setKuspQuickFilter('overdue', this)">⚠ Просрочен срок</button>
         </div>
 
         <div class="card" style="padding: 12px;">
@@ -327,6 +327,9 @@
       <span>Разработано и создано <strong>Жвирко Романом</strong> • 2026</span>
     </div>
   </footer>
+  <!-- Плавающая кнопка быстрого добавления под большой палец (FAB) -->
+  <button id="fab-add-btn" class="fab-add-btn hidden" onclick="openCreateModal()" title="Добавить запись">+</button>
+
   <!-- Нижняя панель навигации -->
   <nav id="bottom-nav" class="bottom-nav hidden">
     <button id="nav-btn-tasks" class="active" onclick="switchTab('tasks', this)">
