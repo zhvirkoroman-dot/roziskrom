@@ -14,7 +14,7 @@
   --accent-glow: 0 6px 18px rgba(0, 102, 255, 0.26);
   --accent-text: #ffffff;
   --danger: #ef4444;
-  --danger-bg: rgba(239, 68, 68, 0.12);
+  --danger-bg: rgba(239, 68, 68, 0.14);
   --warning: #f59e0b;
   --warning-bg: rgba(245, 158, 11, 0.14);
   --success: #10b981;
@@ -42,7 +42,7 @@ body.dark {
   --accent-glow: 0 6px 20px rgba(59, 130, 246, 0.3);
   --accent-text: #ffffff;
   --danger: #f87171;
-  --danger-bg: rgba(248, 113, 113, 0.16);
+  --danger-bg: rgba(248, 113, 113, 0.18);
   --warning: #fbbf24;
   --warning-bg: rgba(251, 191, 36, 0.16);
   --success: #34d399;
@@ -83,7 +83,7 @@ body {
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border-bottom: 1px solid var(--border);
-  padding: 10px 16px;
+  padding: 10px 14px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -99,7 +99,7 @@ body {
 
 .app-header h1 {
   margin: 0;
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 800;
   letter-spacing: -0.4px;
   background: var(--accent-grad);
@@ -107,18 +107,13 @@ body {
   -webkit-text-fill-color: transparent;
 }
 
-/* Колокольчик в 2 раза больше и с анимацией покачивания */
+/* Колокольчик одинакового размера с остальными кнопками панели */
 .notif-btn {
   position: relative;
-  width: 56px !important;
-  height: 56px !important;
-  border-radius: 18px !important;
-  background: var(--accent-soft) !important;
-  border: 1.5px solid rgba(0, 102, 255, 0.22) !important;
 }
 
 .bell-icon {
-  font-size: 28px;
+  font-size: 16px;
   line-height: 1;
   display: inline-block;
   transform-origin: 50% 10%;
@@ -144,17 +139,17 @@ body {
   right: -5px;
   background: linear-gradient(135deg, #ff416c, #ff4b2b);
   color: #fff;
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 800;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 5px;
-  border-radius: 12px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid var(--card-solid);
-  box-shadow: 0 3px 8px rgba(239, 68, 68, 0.5);
+  border: 1.5px solid var(--card-solid);
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.5);
   animation: pulseBadge 1.8s infinite;
 }
 
@@ -182,7 +177,7 @@ body {
 
 .container {
   padding: 12px 14px;
-  max-width: 680px;
+  max-width: 720px;
   margin: 0 auto;
 }
 
@@ -300,7 +295,26 @@ body {
   border-left: 4px solid var(--danger);
 }
 
-/* Компактная строка-аккордеон в «Моих ДТП» */
+/* Полное мигание просроченной карточки в кратком состоянии */
+@keyframes cardUrgentBlink {
+  0%, 100% {
+    background-color: var(--card-bg);
+    border-color: rgba(239, 68, 68, 0.45);
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+  }
+  50% {
+    background-color: rgba(239, 68, 68, 0.24);
+    border-color: var(--danger);
+    box-shadow: 0 0 18px rgba(239, 68, 68, 0.35);
+  }
+}
+
+.card.urgent-blink {
+  animation: cardUrgentBlink 1.3s ease-in-out infinite;
+  border-width: 1.5px;
+}
+
+/* Компактная строка-аккордеон во «Всех ДТП» и «Моих делах» */
 .compact-dtp-card {
   padding: 13px 16px;
   cursor: pointer;
@@ -311,6 +325,21 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
+}
+
+.compact-place-title {
+  font-weight: 800;
+  font-size: 16.5px;
+  letter-spacing: -0.2px;
+  line-height: 1.25;
+  color: var(--text);
+  margin-bottom: 3px;
+}
+
+.compact-sub-meta {
+  font-size: 12px;
+  color: var(--text-meta);
+  line-height: 1.35;
 }
 
 .compact-dtp-details {
@@ -440,7 +469,7 @@ body {
 }
 
 .cal-cell {
-  min-height: 48px;
+  min-height: 46px;
   background: var(--input-bg);
   border-radius: 12px;
   padding: 5px;
@@ -483,7 +512,12 @@ body {
 .dot.day_off { background: #9ca3af; }
 .dot.important { background: var(--danger); }
 
-/* Табель-график дежурств */
+/* Большой главный табель-график дежурств */
+.main-roster-card {
+  padding: 16px;
+  border: 1.5px solid rgba(0, 102, 255, 0.22);
+}
+
 .roster-wrap {
   overflow-x: auto;
   border: 1px solid var(--border);
@@ -491,18 +525,37 @@ body {
   background: var(--card-solid);
 }
 
+.big-roster .roster-table {
+  font-size: 14px;
+}
+
+.big-roster .roster-table th,
+.big-roster .roster-table td {
+  padding: 12px 6px;
+  min-width: 42px;
+  height: 46px;
+}
+
+.big-roster .roster-table th.sticky-col,
+.big-roster .roster-table td.sticky-col {
+  min-width: 155px;
+  max-width: 185px;
+  padding: 12px 14px;
+  font-size: 13.5px;
+}
+
 .roster-table {
   border-collapse: collapse;
   width: max-content;
   min-width: 100%;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .roster-table th, .roster-table td {
   border: 1px solid var(--border);
-  padding: 7px 4px;
+  padding: 9px 5px;
   text-align: center;
-  min-width: 32px;
+  min-width: 36px;
 }
 
 .roster-table th.sticky-col, .roster-table td.sticky-col {
@@ -511,13 +564,13 @@ body {
   z-index: 5;
   background: var(--card-solid);
   text-align: left;
-  padding: 7px 12px;
-  min-width: 130px;
-  max-width: 150px;
+  padding: 9px 12px;
+  min-width: 145px;
+  max-width: 165px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-weight: 600;
+  font-weight: 700;
   border-right: 2px solid var(--border);
 }
 
@@ -533,6 +586,7 @@ body {
 .roster-cell {
   cursor: pointer;
   font-weight: 800;
+  font-size: 14px;
   user-select: none;
   transition: background-color 0.15s;
 }
@@ -569,6 +623,11 @@ input:focus, select:focus, textarea:focus {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+input:disabled, select:disabled, textarea:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
 button {
   background: var(--accent-grad);
   color: var(--accent-text);
@@ -597,8 +656,14 @@ button.danger {
   box-shadow: 0 4px 14px rgba(239, 68, 68, 0.28);
 }
 
+button.sms-btn {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
+}
+
 button.small {
-  padding: 8px 14px;
+  padding: 8px 13px;
   font-size: 13px;
   border-radius: 12px;
 }
@@ -616,6 +681,7 @@ button.small {
   border-radius: 12px;
   font-size: 15px;
   box-shadow: none;
+  flex-shrink: 0;
 }
 
 .chips-row {
@@ -701,9 +767,9 @@ button.small {
 .bottom-nav {
   position: fixed;
   bottom: max(12px, env(safe-area-inset-bottom));
-  left: 12px;
-  right: 12px;
-  max-width: 656px;
+  left: 10px;
+  right: 10px;
+  max-width: 700px;
   margin: 0 auto;
   background: var(--glass-bg);
   backdrop-filter: blur(22px);
@@ -712,7 +778,7 @@ button.small {
   border-radius: 24px;
   display: flex;
   justify-content: space-around;
-  padding: 6px 4px;
+  padding: 6px 2px;
   box-shadow: var(--dock-shadow);
   z-index: 20;
 }
@@ -724,20 +790,24 @@ button.small {
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  padding: 5px 8px;
-  border-radius: 16px;
+  padding: 5px 5px;
+  border-radius: 14px;
   font-weight: 600;
   box-shadow: none;
+  min-width: 0;
 }
 
 .nav-icon {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   fill: currentColor;
   transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.bottom-nav button span { font-size: 10.5px; }
+.bottom-nav button span {
+  font-size: 10px;
+  white-space: nowrap;
+}
 
 .bottom-nav button.active {
   color: var(--accent);
