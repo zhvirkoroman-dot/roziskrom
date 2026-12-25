@@ -60,7 +60,10 @@
         </div>
 
         <div class="card" style="padding: 12px;">
-          <input type="text" id="search-text" placeholder="Поиск по номеру, месту, КУСП, инспектору..." oninput="renderTasks()">
+          <div class="search-voice-wrap">
+            <input type="text" id="search-text" placeholder="Поиск по номеру, месту, КУСП, инспектору..." oninput="renderTasks()">
+            <button type="button" class="voice-btn" onclick="startVoiceSearch('search-text', renderTasks)" title="Голосовой поиск">🎤</button>
+          </div>
           <div class="row" style="gap: 8px;">
             <select id="filter-user" style="margin-bottom: 0;" onchange="renderStories(); renderTasks();"></select>
             <select id="filter-status" style="margin-bottom: 0;" onchange="renderTasks()">
@@ -84,7 +87,10 @@
         </div>
 
         <div class="card" style="padding: 12px;">
-          <input type="text" id="kusp-search-text" placeholder="Поиск по № КУСП, дате, фабуле, инспектору..." oninput="renderDeptKusp()">
+          <div class="search-voice-wrap">
+            <input type="text" id="kusp-search-text" placeholder="Поиск по № КУСП, дате, фабуле, инспектору..." oninput="renderDeptKusp()">
+            <button type="button" class="voice-btn" onclick="startVoiceSearch('kusp-search-text', renderDeptKusp)" title="Голосовой поиск">🎤</button>
+          </div>
           <div class="row" style="gap: 8px;">
             <select id="kusp-filter-user" style="margin-bottom: 0;" onchange="renderDeptKusp()"></select>
             <select id="kusp-filter-stage" style="margin-bottom: 0;" onchange="renderDeptKusp()">
@@ -121,7 +127,7 @@
 
       <!-- Подвкладка Мои ДТП -->
       <div id="my-subtab-dtp">
-        <div class="row" style="gap: 8px; margin-bottom: 10px;">
+        <div class="row" style="gap: 8px; margin-bottom: 6px;">
           <select id="my-dtp-status-filter" style="margin-bottom: 0; flex: 1;" onchange="renderMyCabinet()">
             <option value="active_only" selected>В производстве (Возбуждено / Продлено)</option>
             <option value="Возбуждено">Только: Возбуждено</option>
@@ -130,6 +136,9 @@
             <option value="all">Все мои ДТП</option>
           </select>
           <button class="small" onclick="openCreateModal()">+ ДТП</button>
+        </div>
+        <div class="meta" style="font-size: 11px; margin-bottom: 8px; padding-left: 4px;">
+          💡 Свайп влево по карточке — следующий этап, вправо — редактировать
         </div>
         <div id="my-dtp-list"></div>
       </div>
@@ -218,6 +227,7 @@
 
       <!-- Подраздел 1: Контроль -->
       <div id="manage-sub-control">
+        <button style="width: 100%; margin-bottom: 10px;" class="secondary" onclick="copyDailyDepartmentReport()">📋 Скопировать сводку отдела для доклада</button>
         <div id="control-list"></div>
       </div>
 
@@ -278,15 +288,15 @@
       </div>
     </section>
 
-    <!-- Современный водяной знак -->
-    <footer class="app-watermark">
-      <div class="wm-pill">
-        <span class="wm-dot"></span>
-        <span>Разработано и создано <strong>Жвирко Романом</strong> • 2026</span>
-      </div>
-    </footer>
-
   </main>
+
+  <!-- Компактный водяной знак всегда внизу над панелью вкладок -->
+  <footer class="app-watermark">
+    <div class="wm-pill">
+      <span class="wm-dot"></span>
+      <span>Разработано и создано <strong>Жвирко Романом</strong> • 2026</span>
+    </div>
+  </footer>
   <!-- Нижняя панель навигации -->
   <nav id="bottom-nav" class="bottom-nav hidden">
     <button id="nav-btn-tasks" class="active" onclick="switchTab('tasks', this)">
@@ -360,6 +370,9 @@
           </div>
         </div>
 
+        <!-- Калькулятор точных дат по ст. 4.8 КоАП РФ -->
+        <div id="t-koap-calc-dates" class="meta" style="font-size: 11.5px; margin-bottom: 10px; padding: 7px 10px; border-radius: 10px; background: var(--input-bg);"></div>
+
         <div class="row" style="gap: 8px;">
           <div style="flex: 1;">
             <label>Этап производства *</label>
@@ -396,6 +409,11 @@
         </div>
 
         <label>Фабула / Примечания</label>
+        <div class="template-chips">
+          <span class="tpl-chip" onclick="appendTemplateText('t-desc', 'Столкновение ТС без пострадавших.')">+ Столкновение</span>
+          <span class="tpl-chip" onclick="appendTemplateText('t-desc', 'Наезд на препятствие, водитель скрылся.')">+ Скрылся (наезд)</span>
+          <span class="tpl-chip" onclick="appendTemplateText('t-desc', 'Наезд на стоящее ТС во дворе.')">+ Во дворе</span>
+        </div>
         <textarea id="t-desc" rows="3"></textarea>
 
         <div class="row" style="gap: 8px; margin-top: 6px;">
@@ -441,6 +459,10 @@
         <div id="k-link-hint" class="meta" style="margin-bottom: 10px; font-size: 12px; padding: 8px 10px; border-radius: 10px; background: var(--input-bg);"></div>
 
         <label>Адрес / Фабула происшествия</label>
+        <div class="template-chips">
+          <span class="tpl-chip" onclick="appendTemplateText('k-note', 'ДТП с материальным ущербом, второй участник скрылся.')">+ Оставление места ДТП</span>
+          <span class="tpl-chip" onclick="appendTemplateText('k-note', 'Повреждение припаркованного ТС неустановленным лицом.')">+ Повреждение на парковке</span>
+        </div>
         <textarea id="k-note" rows="3" placeholder="Краткая фабула или адрес..."></textarea>
 
         <div class="row" style="gap: 8px;">
