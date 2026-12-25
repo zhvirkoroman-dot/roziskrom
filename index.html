@@ -16,6 +16,7 @@
     <div class="row" style="gap: 10px;">
       <img src="./icon.png" alt="Лого" class="header-logo">
       <h1>Мой розыск</h1>
+      <span id="offline-pill" class="badge type-sick hidden" style="font-size:10px; padding:2px 7px;">⚡ Офлайн</span>
     </div>
     <div class="row" style="gap: 6px;">
       <button id="btn-notifs" class="icon-btn notif-btn hidden" onclick="openNotifModal()" title="Напоминания">
@@ -23,7 +24,7 @@
         <span id="notif-badge" class="notif-badge hidden">0</span>
       </button>
       <button class="icon-btn" onclick="toggleTheme()" title="Тема">🌓</button>
-      <button id="btn-refresh" class="icon-btn hidden" onclick="loadData()" title="Обновить">↻</button>
+      <button id="btn-refresh" class="icon-btn hidden" onclick="loadData(false)" title="Обновить">↻</button>
       <button id="btn-open-modal" class="icon-btn add-plus-btn hidden" onclick="openCreateModal()" title="Добавить">+</button>
       <button id="btn-logout" class="icon-btn hidden" onclick="logout()" title="Выход">🚪</button>
     </div>
@@ -61,12 +62,12 @@
 
         <div class="card" style="padding: 12px;">
           <div class="search-voice-wrap">
-            <input type="text" id="search-text" placeholder="Поиск по номеру, месту, КУСП, инспектору..." oninput="renderTasks()">
+            <input type="text" id="search-text" placeholder="Поиск по номеру, месту, КУСП, инспектору..." oninput="debouncedRenderTasks()">
             <button type="button" class="voice-btn" onclick="startVoiceSearch('search-text', renderTasks)" title="Голосовой поиск">🎤</button>
           </div>
           <div class="row" style="gap: 8px;">
-            <select id="filter-user" style="margin-bottom: 0;" onchange="renderStories(); renderTasks();"></select>
-            <select id="filter-status" style="margin-bottom: 0;" onchange="renderTasks()">
+            <select id="filter-user" style="margin-bottom: 0;" onchange="state.dtpPageSize=PAGE_LIMIT; renderStories(); renderTasks();"></select>
+            <select id="filter-status" style="margin-bottom: 0;" onchange="state.dtpPageSize=PAGE_LIMIT; renderTasks()">
               <option value="" selected>Все этапы</option>
               <option value="active_only">В производстве</option>
               <option value="Возбуждено">Возбуждено</option>
@@ -88,12 +89,12 @@
 
         <div class="card" style="padding: 12px;">
           <div class="search-voice-wrap">
-            <input type="text" id="kusp-search-text" placeholder="Поиск по № КУСП, дате, фабуле, инспектору..." oninput="renderDeptKusp()">
+            <input type="text" id="kusp-search-text" placeholder="Поиск по № КУСП, дате, фабуле, инспектору..." oninput="debouncedRenderKusp()">
             <button type="button" class="voice-btn" onclick="startVoiceSearch('kusp-search-text', renderDeptKusp)" title="Голосовой поиск">🎤</button>
           </div>
           <div class="row" style="gap: 8px;">
-            <select id="kusp-filter-user" style="margin-bottom: 0;" onchange="renderDeptKusp()"></select>
-            <select id="kusp-filter-stage" style="margin-bottom: 0;" onchange="renderDeptKusp()">
+            <select id="kusp-filter-user" style="margin-bottom: 0;" onchange="state.kuspPageSize=PAGE_LIMIT; renderDeptKusp()"></select>
+            <select id="kusp-filter-stage" style="margin-bottom: 0;" onchange="state.kuspPageSize=PAGE_LIMIT; renderDeptKusp()">
               <option value="" selected>Все этапы</option>
               <option value="На рассмотрении">На рассмотрении</option>
               <option value="Вынесен отказ">Вынесен отказ</option>
@@ -169,21 +170,43 @@
       </div>
     </section>
 
-    <!-- Вкладка 3: Нагрузка -->
+    <!-- Вкладка 3: Нагрузка и Аналитика -->
     <section id="tab-workload" class="tab-content">
-      <div class="card">
-        <div class="row" style="justify-content: space-between; gap: 10px;">
-          <div>
-            <label style="margin-bottom: 2px;">Расчётный месяц</label>
-            <input type="month" id="workload-month" style="margin-bottom: 0;" onchange="renderWorkload()">
-          </div>
-          <div id="workload-summary" style="text-align: right;"></div>
-        </div>
-        <div class="meta" style="margin-top: 8px; font-size: 12px;">
-          Учитываются материалы ДТП за месяц + поправка на дни <b>отпуска</b> и <b>больничного</b> по среднему коэффициенту.
-        </div>
+      <div class="row" style="gap: 8px; margin-bottom: 10px;">
+        <button id="wl-sub-btn-load" class="small" style="flex: 1;" onclick="switchWorkloadSubtab('load')">⚡ Нагрузка</button>
+        <button id="wl-sub-btn-analytics" class="small secondary" style="flex: 1;" onclick="switchWorkloadSubtab('analytics')">📊 Аналитика отдела</button>
       </div>
-      <div id="workload-list"></div>
+
+      <!-- Подраздел 1: Нагрузка инспекторов -->
+      <div id="wl-part-load">
+        <div class="card">
+          <div class="row" style="justify-content: space-between; gap: 10px;">
+            <div>
+              <label style="margin-bottom: 2px;">Расчётный месяц</label>
+              <input type="month" id="workload-month" style="margin-bottom: 0;" onchange="renderWorkload(); renderAnalyticsDashboard();">
+            </div>
+            <div id="workload-summary" style="text-align: right;"></div>
+          </div>
+          <div class="meta" style="margin-top: 8px; font-size: 12px;">
+            Учитываются материалы ДТП за месяц + поправка на дни <b>отпуска</b> и <b>больничного</b> по среднему коэффициенту.
+          </div>
+        </div>
+        <div id="workload-list"></div>
+      </div>
+
+      <!-- Подраздел 2: Дашборд аналитики раскрываемости -->
+      <div id="wl-part-analytics" class="hidden">
+        <div class="card" style="padding: 12px;">
+          <div class="row" style="justify-content: space-between; gap: 8px;">
+            <label style="margin-bottom: 0;">Период анализа:</label>
+            <select id="analytics-period" style="margin-bottom: 0; width: auto; flex: 1;" onchange="renderAnalyticsDashboard()">
+              <option value="month" selected>Выбранный месяц</option>
+              <option value="all">За всё время</option>
+            </select>
+          </div>
+        </div>
+        <div id="analytics-dashboard"></div>
+      </div>
     </section>
 
     <!-- Вкладка 4: Календарь -->
@@ -194,26 +217,24 @@
       </div>
 
       <div class="card main-roster-card">
-        <div class="row" style="justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px;">
-          <div>
-            <div class="card-title" style="font-size: 17px; margin-bottom: 4px;">📊 Единый график дежурств и событий</div>
-            <div id="roster-role-hint" class="meta" style="font-size: 12px;">
-              Первая строка — общие события отдела. Текущий день выделен по центру.
-            </div>
+        <div style="margin-bottom: 8px;">
+          <div class="card-title" style="font-size: 17px; margin-bottom: 4px;">📊 Единый график дежурств и событий</div>
+          <div id="roster-role-hint" class="meta" style="font-size: 12px;">
+            Первая строка — общие события отдела. Текущий день выделен по центру.
           </div>
-          <button id="btn-add-schedule" class="small hidden" style="flex-shrink: 0;" onclick="openScheduleAddModal()">+ Внести в график</button>
         </div>
 
         <div class="row" style="gap: 6px; flex-wrap: wrap; margin-bottom: 10px;">
           <span class="badge type-duty">Д — Дежурство</span>
+          <span class="badge type-day_off">В — Выходной</span>
           <span class="badge type-vacation">О — Отпуск</span>
           <span class="badge type-sick">Б — Больничный</span>
           <span class="badge type-training">📚 Занятия</span>
-          <span class="badge type-important">⭐ Важное</span>
-          <span class="badge type-day_off">⚪ Выходной</span>
+          <span class="badge type-shooting">🎯 Стрельбы</span>
+          <span class="badge type-phd">🧹 ПХД</span>
+          <span class="badge type-important">⭐ Иное</span>
         </div>
         <div id="roster-matrix-wrap" class="roster-wrap big-roster"></div>
-        <div id="cal-day-events" style="margin-top: 12px;"></div>
       </div>
     </section>
 
@@ -238,6 +259,7 @@
           <form onsubmit="submitOrder(event)">
             <label>Исполнитель *</label>
             <select id="ord-assignee" required></select>
+            <div id="ord-smart-assignee-hint" class="smart-assign-pill hidden"></div>
 
             <label>Вид поручения *</label>
             <select id="ord-type" onchange="onOrderTypeChange()" required>
@@ -355,6 +377,7 @@
 
         <label>Инспектор *</label>
         <select id="t-assignee" required></select>
+        <div id="t-smart-assignee-hint" class="smart-assign-pill hidden"></div>
 
         <label>Место ДТП *</label>
         <input type="text" id="t-place" required>
@@ -370,7 +393,6 @@
           </div>
         </div>
 
-        <!-- Калькулятор точных дат по ст. 4.8 КоАП РФ -->
         <div id="t-koap-calc-dates" class="meta" style="font-size: 11.5px; margin-bottom: 10px; padding: 7px 10px; border-radius: 10px; background: var(--input-bg);"></div>
 
         <div class="row" style="gap: 8px;">
@@ -448,6 +470,7 @@
 
         <label>Исполнитель *</label>
         <select id="k-assignee" required></select>
+        <div id="k-smart-assignee-hint" class="smart-assign-pill hidden"></div>
 
         <label>Этап рассмотрения КУСП *</label>
         <select id="k-stage" required onchange="onKuspStageChange()">
@@ -508,7 +531,7 @@
     </div>
   </div>
 
-  <!-- Модальное окно Графика / Событий -->
+  <!-- Модальное окно Графика / Событий (открывается старшим инспектором по клику на ячейку) -->
   <div id="sched-modal" class="modal-overlay hidden" onclick="if(event.target===this) closeSchedModal()">
     <div class="modal-box">
       <div class="sheet-handle"></div>
@@ -518,40 +541,66 @@
       </div>
       <form onsubmit="submitSchedule(event)">
         <input type="hidden" id="s-existing-rec-id">
+        <input type="hidden" id="s-mode">
+        <input type="hidden" id="s-user">
 
-        <label>Тип отметки *</label>
-        <select id="s-type" required onchange="onSchedTypeChange()">
-          <option value="duty">🚓 Дежурство (сотрудник)</option>
-          <option value="vacation">🌴 Отпуск (сотрудник)</option>
-          <option value="sick">🏥 Больничный (сотрудник)</option>
-          <option value="training">📚 День занятий (событие отдела)</option>
-          <option value="important">⭐ Важное событие (событие отдела)</option>
-          <option value="day_off">⚪ Выходной (событие отдела)</option>
-        </select>
+        <div id="s-target-label" class="meta" style="font-weight: 700; font-size: 13px; margin-bottom: 10px; padding: 8px 10px; border-radius: 10px; background: var(--input-bg);"></div>
 
-        <div id="s-user-wrap">
-          <label>Сотрудник *</label>
-          <select id="s-user"></select>
-        </div>
+        <label>Выберите отметку *</label>
+        <select id="s-type" required></select>
 
         <div class="row" style="gap: 8px;">
           <div style="flex: 1;">
             <label>Дата начала *</label>
             <input type="date" id="s-date-start" required>
           </div>
-          <div id="s-end-wrap" style="flex: 1;">
-            <label>Дата окончания</label>
+          <div style="flex: 1;">
+            <label>Дата окончания (если период)</label>
             <input type="date" id="s-date-end">
           </div>
         </div>
 
-        <label>Комментарий / Название события</label>
-        <input type="text" id="s-comment" placeholder="Необязательно">
+        <label>Комментарий / Название (необязательно)</label>
+        <input type="text" id="s-comment" placeholder="Например: тир, инструктаж...">
 
         <div class="row" style="gap: 8px;">
           <button type="submit" style="flex: 1;">Сохранить</button>
           <button type="button" id="s-clear-btn" class="danger hidden" onclick="clearExistingSchedule()">Очистить день</button>
         </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальное окно редактирования личного профиля (без права смены роли) -->
+  <div id="profile-modal" class="modal-overlay hidden" onclick="if(event.target===this) closeProfileModal()">
+    <div class="modal-box">
+      <div class="sheet-handle"></div>
+      <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+        <div class="card-title">👤 Мой профиль</div>
+        <button class="icon-btn" onclick="closeProfileModal()">✕</button>
+      </div>
+      <form onsubmit="submitMyProfile(event)">
+        <div style="text-align: center; margin-bottom: 12px;">
+          <div id="prof-avatar-preview" class="post-avatar" style="width: 74px; height: 74px; font-size: 24px; margin: 0 auto 8px auto; border-radius: 24px;"></div>
+          <div class="row" style="justify-content: center; gap: 8px;">
+            <label class="small secondary" style="margin: 0; cursor: pointer; padding: 7px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text);">
+              📷 Выбрать фото
+              <input type="file" id="prof-avatar-file" accept="image/*" class="hidden" onchange="handleAvatarUpload(event)">
+            </label>
+            <button type="button" id="prof-avatar-clear" class="small secondary hidden" onclick="clearAvatarPhoto()">Удалить фото</button>
+          </div>
+        </div>
+
+        <label>ФИО *</label>
+        <input type="text" id="prof-name" required>
+
+        <label>Телефон (для связи и СМС)</label>
+        <input type="tel" id="prof-phone" placeholder="+79991234567">
+
+        <label>Звание / Заметка о себе</label>
+        <input type="text" id="prof-about" placeholder="Например: ст. лейтенант полиции, инспектор по розыску">
+
+        <button type="submit" style="width: 100%; margin-top: 4px;">Сохранить профиль</button>
       </form>
     </div>
   </div>
