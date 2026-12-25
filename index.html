@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Мой розыск</title>
+  <title>МОЙ РОЗЫСК</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" href="./icon.png">
   <meta name="theme-color" content="#0066ff">
@@ -15,7 +15,7 @@
   <header class="app-header">
     <div class="row" style="gap: 10px;">
       <img src="./icon.png" alt="Лого" class="header-logo">
-      <h1>Мой розыск</h1>
+      <h1>МОЙ РОЗЫСК</h1>
       <span id="offline-pill" class="badge type-sick hidden" style="font-size:10px; padding:2px 7px;">⚡ Офлайн</span>
     </div>
     <div class="row" style="gap: 6px;">
@@ -34,8 +34,8 @@
 
     <!-- Экран входа -->
     <section id="login-screen" class="card" style="max-width: 400px; margin: 40px auto; text-align: center;">
-      <img src="./icon.png" alt="Мой розыск" style="width: 72px; height: 72px; border-radius: 20px; margin-bottom: 12px;">
-      <h2 style="margin: 0 0 8px 0;">Мой розыск</h2>
+      <img src="./icon.png" alt="МОЙ РОЗЫСК" style="width: 72px; height: 72px; border-radius: 20px; margin-bottom: 12px;">
+      <h2 style="margin: 0 0 8px 0; letter-spacing: 0.5px;">МОЙ РОЗЫСК</h2>
       <p class="meta" style="margin-bottom: 16px;">Введите ваш персональный ID инспектора:</p>
       <form onsubmit="handleLogin(event)">
         <input type="text" id="login-id-input" placeholder="Например: 123456" required>
@@ -48,9 +48,16 @@
     <section id="tab-tasks" class="tab-content">
       <div id="stories-bar" class="stories-bar"></div>
 
-      <div class="row" style="gap: 8px; margin-bottom: 10px;">
-        <button id="dept-sub-btn-dtp" class="small" style="flex: 1;" onclick="switchDeptSubtab('dtp')">🚗 Все ДТП</button>
-        <button id="dept-sub-btn-kusp" class="small secondary" style="flex: 1;" onclick="switchDeptSubtab('kusp')">📋 КУСПы</button>
+      <!-- Крупный акцентный переключатель разделов -->
+      <div class="dept-segment-bar">
+        <button id="dept-sub-btn-dtp" class="dept-seg-btn active" onclick="switchDeptSubtab('dtp')">
+          <span class="seg-ico">🚓</span>
+          <span>ВСЕ ДТП</span>
+        </button>
+        <button id="dept-sub-btn-kusp" class="dept-seg-btn" onclick="switchDeptSubtab('kusp')">
+          <span class="seg-ico">📁</span>
+          <span>КУСПы</span>
+        </button>
       </div>
 
       <!-- Часть 1: Все ДТП -->
@@ -84,7 +91,7 @@
       <div id="dept-part-kusp" class="hidden">
         <div class="chips-row">
           <button class="chip active" onclick="setKuspQuickFilter('all', this)">Все этапы</button>
-          <button class="chip" onclick="setKuspQuickFilter('overdue', this)">⚠ Просрочен срок (7 дн.)</button>
+          <button class="chip" onclick="setKuspQuickFilter('overdue', this)">⚠ Просрочен срок (ст. 28.1 КоАП)</button>
         </div>
 
         <div class="card" style="padding: 12px;">
@@ -139,7 +146,7 @@
           <button class="small" onclick="openCreateModal()">+ ДТП</button>
         </div>
         <div class="meta" style="font-size: 11px; margin-bottom: 8px; padding-left: 4px;">
-          💡 Свайп влево по карточке — следующий этап, вправо — редактировать
+          💡 Срочные и просроченные закреплены сверху • Свайп влево — следующий этап, вправо — редактировать
         </div>
         <div id="my-dtp-list"></div>
       </div>
@@ -160,7 +167,7 @@
 
       <!-- Подвкладка Отказники -->
       <div id="my-subtab-otkaz" class="hidden">
-        <button style="width: 100%; margin-bottom: 10px;" onclick="openOtkazModal('')">+ Внести определение (Отказник)</button>
+        <button style="width: 100%; margin-bottom: 10px;" onclick="openOtkazModal('')">+ Внести определение (Отказник по КУСП / механизму)</button>
         <div id="my-otkaz-list"></div>
       </div>
 
@@ -209,7 +216,7 @@
       </div>
     </section>
 
-    <!-- Вкладка 4: Календарь -->
+    <!-- Вкладка 4: Календарь (Вертикальный график: слева дни, сверху отдел и сотрудники) -->
     <section id="tab-schedule" class="tab-content">
       <div class="card" style="padding: 12px;">
         <label style="margin-bottom: 4px;">Месяц графика</label>
@@ -220,7 +227,7 @@
         <div style="margin-bottom: 8px;">
           <div class="card-title" style="font-size: 17px; margin-bottom: 4px;">📊 Единый график дежурств и событий</div>
           <div id="roster-role-hint" class="meta" style="font-size: 12px;">
-            Первая строка — общие события отдела. Текущий день выделен по центру.
+            Слева — дни месяца, сверху — сотрудники. Текущий день выделен по центру.
           </div>
         </div>
 
@@ -234,7 +241,7 @@
           <span class="badge type-phd">🧹 ПХД</span>
           <span class="badge type-important">⭐ Иное</span>
         </div>
-        <div id="roster-matrix-wrap" class="roster-wrap big-roster"></div>
+        <div id="roster-matrix-wrap" class="roster-wrap"></div>
       </div>
     </section>
 
@@ -296,9 +303,10 @@
       <div id="manage-sub-team" class="hidden">
         <div class="card">
           <div class="card-title" style="margin-bottom: 10px;">Добавить сотрудника</div>
-          <input type="text" id="new-user-id" placeholder="Персональный ID">
-          <input type="text" id="new-user-name" placeholder="ФИО сотрудника">
+          <input type="text" id="new-user-id" placeholder="Персональный ID *">
+          <input type="text" id="new-user-name" placeholder="ФИО сотрудника *">
           <input type="tel" id="new-user-phone" placeholder="Телефон для СМС (например: +79991234567)">
+          <input type="text" id="new-user-about" placeholder="Звание / Должность (необязательно)">
           <select id="new-user-role">
             <option value="worker">Инспектор</option>
             <option value="admin">Старший инспектор</option>
@@ -350,7 +358,7 @@
       <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
         <div>
           <div class="card-title">🔔 Напоминания и поручения</div>
-          <div class="meta">Сроки КоАП РФ, КУСПы, отказники и задания</div>
+          <div class="meta">Ч. 2 ст. 12.27 (90 дн.), механизм (60 дн.), КУСП, отказники</div>
         </div>
         <button class="icon-btn" onclick="closeNotifModal()">✕</button>
       </div>
@@ -362,13 +370,16 @@
     </div>
   </div>
 
-  <!-- Модальное окно ДТП -->
+  <!-- Модальное окно ДТП (ч. 2 ст. 12.27 КоАП РФ + параллельный контроль механизма ДТП) -->
   <div id="modal" class="modal-overlay hidden" onclick="if(event.target===this) closeModal()">
     <div class="modal-box">
       <div class="sheet-handle"></div>
       <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
         <div id="modal-dtp-title" class="card-title">Карточка ДТП</div>
-        <button class="icon-btn" onclick="closeModal()">✕</button>
+        <div class="row" style="gap: 6px;">
+          <button type="button" class="small secondary" style="padding: 6px 10px; font-size: 11.5px;" onclick="pasteFromDchSummary('dtp')">📋 Из сводки ДЧ</button>
+          <button class="icon-btn" onclick="closeModal()">✕</button>
+        </div>
       </div>
       <form id="form-task" onsubmit="submitTask(event)">
         <input type="hidden" id="t-id">
@@ -397,7 +408,7 @@
 
         <div class="row" style="gap: 8px;">
           <div style="flex: 1;">
-            <label>Этап производства *</label>
+            <label>Этап производства (ч. 2 ст. 12.27) *</label>
             <select id="t-true-status" onchange="previewKoapStatus()">
               <option value="Возбуждено">Возбуждено</option>
               <option value="Продлено">Продлено</option>
@@ -408,6 +419,18 @@
             <label>Этап согласно КоАП РФ</label>
             <div id="t-koap-preview" class="koap-preview-box">Возбуждено</div>
           </div>
+        </div>
+
+        <!-- Итоговое решение по ч. 2 ст. 12.27 КоАП РФ при завершении -->
+        <div id="t-outcome-wrap" class="hidden">
+          <label>Итоговое решение по ч. 2 ст. 12.27 КоАП РФ *</label>
+          <select id="t-outcome">
+            <option value="Протокол в суд">Протокол направлен в суд (ст. 28.2 / 28.8 КоАП РФ)</option>
+            <option value="Прекращено п.6 ч.1 ст.24.5">Прекращено по срокам давности (п. 6 ч. 1 ст. 24.5 КоАП РФ)</option>
+            <option value="Прекращено п.1 ч.1 ст.24.5">Прекращено за отсутствием события АП (п. 1 ч. 1 ст. 24.5 КоАП РФ)</option>
+            <option value="Прекращено п.2 ч.1 ст.24.5">Прекращено за отсутствием состава АП (п. 2 ч. 1 ст. 24.5 КоАП РФ)</option>
+            <option value="Прекращено иные п. ч.1 ст.24.5">Прекращено по иным пунктам ч. 1 ст. 24.5 КоАП РФ</option>
+          </select>
         </div>
 
         <div id="t-koap-advice" class="koap-advice-banner hidden"></div>
@@ -422,17 +445,19 @@
             </select>
           </div>
           <div style="flex: 1;">
-            <label>Механизм</label>
-            <select id="t-mechanism">
-              <option value="Отказ">Отказ</option>
-              <option value="Протокол">Протокол</option>
+            <label>Механизм ДТП (причина)</label>
+            <select id="t-mechanism" onchange="previewKoapStatus()">
+              <option value="Отказ">Отказ (ст. 28.1 КоАП)</option>
+              <option value="Протокол">Протокол (60 дн., ст. 4.5)</option>
             </select>
           </div>
         </div>
 
+        <div id="t-mech-hint" class="meta" style="font-size: 11.5px; margin-bottom: 10px; padding: 7px 10px; border-radius: 10px; background: var(--input-bg);"></div>
+
         <label>Фабула / Примечания</label>
         <div class="template-chips">
-          <span class="tpl-chip" onclick="appendTemplateText('t-desc', 'Столкновение ТС без пострадавших.')">+ Столкновение</span>
+          <span class="tpl-chip" onclick="appendTemplateText('t-desc', 'Столкновение ТС, второй водитель скрылся.')">+ Столкновение</span>
           <span class="tpl-chip" onclick="appendTemplateText('t-desc', 'Наезд на препятствие, водитель скрылся.')">+ Скрылся (наезд)</span>
           <span class="tpl-chip" onclick="appendTemplateText('t-desc', 'Наезд на стоящее ТС во дворе.')">+ Во дворе</span>
         </div>
@@ -446,13 +471,16 @@
     </div>
   </div>
 
-  <!-- Модальное окно КУСП -->
+  <!-- Модальное окно КУСП (ст. 28.1 КоАП РФ: 3 или 10 суток) -->
   <div id="kusp-modal" class="modal-overlay hidden" onclick="if(event.target===this) closeKuspModal()">
     <div class="modal-box">
       <div class="sheet-handle"></div>
       <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
         <div id="modal-kusp-title" class="card-title">📋 Материал КУСП</div>
-        <button class="icon-btn" onclick="closeKuspModal()">✕</button>
+        <div class="row" style="gap: 6px;">
+          <button type="button" class="small secondary" style="padding: 6px 10px; font-size: 11.5px;" onclick="pasteFromDchSummary('kusp')">📋 Из сводки ДЧ</button>
+          <button class="icon-btn" onclick="closeKuspModal()">✕</button>
+        </div>
       </div>
       <form onsubmit="submitKusp(event)">
         <input type="hidden" id="k-id">
@@ -463,10 +491,16 @@
             <input type="text" id="k-num" required placeholder="Например: 412">
           </div>
           <div style="flex: 1;">
-            <label>Дата КУСП (срок 7 дней) *</label>
-            <input type="date" id="k-date" required>
+            <label>Дата КУСП *</label>
+            <input type="date" id="k-date" required onchange="onKuspStageChange()">
           </div>
         </div>
+
+        <label>Срок проверки по ст. 28.1 КоАП РФ *</label>
+        <select id="k-term-days" onchange="onKuspStageChange()">
+          <option value="10" selected>10 суток (с продлением)</option>
+          <option value="3">3 суток (базовый срок)</option>
+        </select>
 
         <label>Исполнитель *</label>
         <select id="k-assignee" required></select>
@@ -496,17 +530,17 @@
     </div>
   </div>
 
-  <!-- Модальное окно Отказник -->
+  <!-- Модальное окно Отказник (по КУСП или механизму ДТП + дата вручения копии + мера № 60 в ФИС) -->
   <div id="otkaz-modal" class="modal-overlay hidden" onclick="if(event.target===this) closeOtkazModal()">
     <div class="modal-box">
       <div class="sheet-handle"></div>
       <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
-        <div class="card-title">📄 Материал «Отказник»</div>
+        <div class="card-title">📄 Определение об отказе (Отказник)</div>
         <button class="icon-btn" onclick="closeOtkazModal()">✕</button>
       </div>
       <form onsubmit="submitOtkaz(event)">
         <input type="hidden" id="o-id">
-        <label>Номер определения / КУСП *</label>
+        <label>Номер определения / КУСП / ДТП *</label>
         <input type="text" id="o-num" required>
 
         <div class="row" style="gap: 8px;">
@@ -515,12 +549,15 @@
             <input type="date" id="o-issue-date" required onchange="autoFillOtkazForceDate()">
           </div>
           <div style="flex: 1;">
-            <label>Вступление в законную силу *</label>
-            <input type="date" id="o-force-date" required>
+            <label>Дата вручения копии</label>
+            <input type="date" id="o-hand-date" onchange="autoFillOtkazForceDate()">
           </div>
         </div>
 
-        <label>Примечание / Фабула</label>
+        <label>Вступление в законную силу (10 сут., ст. 30.3 КоАП РФ) *</label>
+        <input type="date" id="o-force-date" required>
+
+        <label>Примечание (КУСП или механизм ДТП)</label>
         <textarea id="o-note" rows="3"></textarea>
 
         <div class="row" style="gap: 8px;">
@@ -601,6 +638,38 @@
         <input type="text" id="prof-about" placeholder="Например: ст. лейтенант полиции, инспектор по розыску">
 
         <button type="submit" style="width: 100%; margin-top: 4px;">Сохранить профиль</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Модальное окно редактирования сотрудника (только Старший инспектор) -->
+  <div id="edit-user-modal" class="modal-overlay hidden" onclick="if(event.target===this) closeEditUserModal()">
+    <div class="modal-box">
+      <div class="sheet-handle"></div>
+      <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+        <div class="card-title">✏️ Редактировать сотрудника</div>
+        <button class="icon-btn" onclick="closeEditUserModal()">✕</button>
+      </div>
+      <form onsubmit="submitEditUser(event)">
+        <input type="hidden" id="eu-vk-id">
+        <div id="eu-id-label" class="meta" style="margin-bottom: 10px; font-weight: 700;"></div>
+
+        <label>ФИО сотрудника *</label>
+        <input type="text" id="eu-name" required>
+
+        <label>Телефон (для СМС и связи)</label>
+        <input type="tel" id="eu-phone" placeholder="+79991234567">
+
+        <label>Звание / Должность</label>
+        <input type="text" id="eu-about" placeholder="Например: инспектор по розыску">
+
+        <label>Роль в отделе *</label>
+        <select id="eu-role">
+          <option value="worker">Инспектор</option>
+          <option value="admin">Старший инспектор</option>
+        </select>
+
+        <button type="submit" style="width: 100%; margin-top: 4px;">Сохранить данные</button>
       </form>
     </div>
   </div>
