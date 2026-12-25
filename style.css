@@ -110,7 +110,7 @@ body {
   margin: 0;
   font-size: 18px;
   font-weight: 800;
-  letter-spacing: -0.4px;
+  letter-spacing: 0.2px;
   background: var(--accent-grad);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -339,6 +339,47 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   width: 100%;
+}
+
+/* Крупный акцентный сегмент-переключатель Все ДТП / КУСПы */
+.dept-segment-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 6px;
+  margin-bottom: 12px;
+  border-radius: 18px;
+  background: var(--card-bg);
+  border: 1.5px solid rgba(0, 102, 255, 0.22);
+  box-shadow: var(--shadow);
+}
+
+.dept-seg-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 10px;
+  border-radius: 13px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  background: transparent;
+  color: var(--text-meta);
+  box-shadow: none;
+  border: 1px solid transparent;
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dept-seg-btn .seg-ico {
+  font-size: 17px;
+  line-height: 1;
+}
+
+.dept-seg-btn.active {
+  background: var(--accent-grad);
+  color: #ffffff;
+  box-shadow: var(--accent-glow);
 }
 
 .card {
@@ -606,7 +647,7 @@ body.dark .card.status-sud {
 }
 
 .main-roster-card {
-  padding: 16px;
+  padding: 14px;
   border: 1.5px solid rgba(0, 102, 255, 0.22);
 }
 
@@ -617,80 +658,101 @@ body.dark .card.status-sud {
   background: var(--card-solid);
 }
 
-.big-roster .roster-table { font-size: 14px; }
-
-.big-roster .roster-table th,
-.big-roster .roster-table td {
-  padding: 12px 6px;
-  min-width: 42px;
-  height: 46px;
-}
-
-.big-roster .roster-table th.sticky-col,
-.big-roster .roster-table td.sticky-col {
-  min-width: 155px;
-  max-width: 185px;
-  padding: 12px 14px;
-  font-size: 13.5px;
-}
-
-.roster-table {
+/* Вертикальный единый график (слева дни, сверху пользователи с аватарками) */
+.v-roster-table {
   border-collapse: collapse;
-  width: max-content;
+  width: 100%;
   min-width: 100%;
   font-size: 13px;
 }
 
-.roster-table th, .roster-table td {
+.v-roster-table th,
+.v-roster-table td {
   border: 1px solid var(--border);
-  padding: 9px 5px;
+  padding: 7px 4px;
   text-align: center;
-  min-width: 36px;
+  min-width: 52px;
 }
 
-.roster-table th.sticky-col, .roster-table td.sticky-col {
+.v-roster-table thead th {
   position: sticky;
-  left: 0;
-  z-index: 5;
+  top: 0;
+  z-index: 6;
   background: var(--card-solid);
-  text-align: left;
-  padding: 9px 12px;
-  min-width: 145px;
-  max-width: 165px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: 700;
-  border-right: 2px solid var(--border);
-}
-
-.events-row td {
-  background: rgba(139, 92, 246, 0.06);
+  padding: 8px 4px;
+  vertical-align: top;
   border-bottom: 2px solid var(--border);
 }
 
-.events-row td.sticky-col {
+.v-roster-table th.v-day-col,
+.v-roster-table td.v-day-col {
+  position: sticky;
+  left: 0;
+  z-index: 7;
   background: var(--card-solid);
-  color: var(--purple);
+  min-width: 56px;
+  max-width: 56px;
+  font-weight: 800;
+  border-right: 2px solid var(--border);
 }
 
-.roster-table th.holiday-col {
+.v-roster-table thead th.v-day-col {
+  z-index: 9;
+}
+
+.v-user-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.v-user-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.v-user-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text);
+  max-width: 56px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v-roster-table tr.v-holiday-row td.v-day-col {
   background: var(--danger-bg);
   color: var(--danger);
 }
 
-.roster-table td.holiday-col {
-  background: rgba(239, 68, 68, 0.05);
+.v-roster-table tr.v-holiday-row td {
+  background: rgba(239, 68, 68, 0.04);
 }
 
-.roster-table th.today-col {
+.v-roster-table tr.v-today-row td.v-day-col {
   background: var(--accent-soft);
   color: var(--accent);
-  border-bottom: 2px solid var(--accent);
+  border-left: 3px solid var(--accent);
 }
 
-.roster-table td.today-col {
-  box-shadow: inset 0 0 0 1.5px rgba(0, 102, 255, 0.35);
+.v-roster-table tr.v-today-row td {
+  box-shadow: inset 0 1.5px 0 rgba(0, 102, 255, 0.35), inset 0 -1.5px 0 rgba(0, 102, 255, 0.35);
+}
+
+.v-events-col {
+  background: rgba(139, 92, 246, 0.05);
 }
 
 .roster-cell {
