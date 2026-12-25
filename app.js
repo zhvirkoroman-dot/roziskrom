@@ -858,7 +858,6 @@ function checkAllNotifications() {
 
     const inspectorName = getUserDisplayName(t.assignee_id);
 
-    /* Напоминание о сроке 60 дней по механизму ДТП (если механизм = Протокол) */
     if (t.mechWarning) {
       alerts.push({
         type: 'dtp',
@@ -870,7 +869,6 @@ function checkAllNotifications() {
       });
     }
 
-    /* Напоминание об 1 месяце расследования (ст. 28.7 КоАП РФ) */
     if (t.trueStatus === 'Возбуждено' && t.oneMonthEnd) {
       const limit = new Date(t.oneMonthEnd + 'T00:00:00');
       if (!isNaN(limit)) {
@@ -897,7 +895,6 @@ function checkAllNotifications() {
       }
     }
 
-    /* Напоминание о 90-дневном сроке давности по ч. 2 ст. 12.27 КоАП РФ */
     if (t.dtpDate) {
       const dtpDate = new Date(t.dtpDate + 'T00:00:00');
       if (!isNaN(dtpDate)) {
@@ -1266,6 +1263,7 @@ function showLoginScreen(errorMsg) {
   document.getElementById('btn-notifs').classList.add('hidden');
   document.getElementById('btn-refresh').classList.add('hidden');
   document.getElementById('btn-open-modal').classList.add('hidden');
+  document.getElementById('fab-add-btn').classList.add('hidden');
   document.getElementById('btn-logout').classList.add('hidden');
   document.querySelectorAll('.tab-content').forEach(function(node) { node.classList.remove('active'); });
 
@@ -1325,6 +1323,7 @@ function applyLoadedState(data) {
   document.getElementById('btn-notifs').classList.remove('hidden');
   document.getElementById('btn-refresh').classList.remove('hidden');
   document.getElementById('btn-open-modal').classList.remove('hidden');
+  document.getElementById('fab-add-btn').classList.remove('hidden');
   document.getElementById('btn-logout').classList.remove('hidden');
 
   if (!document.querySelector('.tab-content.active')) {
@@ -1577,7 +1576,16 @@ function renderTasks() {
   const fStatus = document.getElementById('filter-status').value;
   const container = clearBox('tasks-list');
 
-  const filtered = getAllDtp().filter(function(t) {
+  const allDtps = getAllDtp();
+  const overdueDtpCount = allDtps.filter(function(t) {
+    return (t.koapExceeded || t.mechUrgent) && t.trueStatus !== 'Окончено';
+  }).length;
+  const chipDtpAll = document.getElementById('chip-dtp-all');
+  const chipDtpOver = document.getElementById('chip-dtp-overdue');
+  if (chipDtpAll) chipDtpAll.textContent = 'Все этапы (' + allDtps.length + ')';
+  if (chipDtpOver) chipDtpOver.textContent = '⚠ Превышен срок (' + overdueDtpCount + ')';
+
+  const filtered = allDtps.filter(function(t) {
     const inspectorName = getUserDisplayName(t.assignee_id).toLowerCase();
 
     if (state.dtpQuickFilter === 'overdue' && !((t.koapExceeded || t.mechUrgent) && t.trueStatus !== 'Окончено')) return false;
@@ -1734,7 +1742,17 @@ function renderDeptKusp() {
   const fStage = document.getElementById('kusp-filter-stage').value;
   const container = clearBox('dept-kusp-list');
 
-  const filtered = getAllKusp().filter(function(k) {
+  const allKusps = getAllKusp();
+  const overdueKuspCount = allKusps.filter(function(k) {
+    const info = getKuspLinkedState(k);
+    return info.effectiveStage === 'На рассмотрении' && info.deadlineInfo.overdue;
+  }).length;
+  const chipKuspAll = document.getElementById('chip-kusp-all');
+  const chipKuspOver = document.getElementById('chip-kusp-overdue');
+  if (chipKuspAll) chipKuspAll.textContent = 'Все этапы (' + allKusps.length + ')';
+  if (chipKuspOver) chipKuspOver.textContent = '⚠ Просрочен срок (' + overdueKuspCount + ')';
+
+  const filtered = allKusps.filter(function(k) {
     const inspectorName = getUserDisplayName(k.assignee_id).toLowerCase();
     const linkInfo = getKuspLinkedState(k);
 
@@ -2150,7 +2168,7 @@ function renderMyCabinet() {
     )));
   }
 
-  /* 1. Мои ДТП (срочные и просроченные закреплены сверху, остальные от новых к старым) */
+  /* 1. Мои ДТП */
   const filterEl = document.getElementById('my-dtp-status-filter');
   const statusFilter = filterEl ? filterEl.value : 'active_only';
 
@@ -2340,7 +2358,7 @@ function renderMyCabinet() {
     });
   }
 
-  /* 3. Отказники (рекомендация внести меру № 60 в ФИС при вступлении в силу) */
+  /* 3. Отказники */
   const activeOtkazCount = myOtkaz.filter(function(o) { return o.forceDate && todayStr >= o.forceDate; }).length;
   document.getElementById('otkaz-badge-count').textContent = activeOtkazCount > 0 ? '(' + activeOtkazCount + ')' : '';
 
@@ -2969,8 +2987,6 @@ function submitOrder(e) {
   }
 
   const titleMap = {
-    add_dtp: 'Внести
-  const titleMap = {
     add_dtp: 'Внести ДТП № ' + orderNum,
     close_kusp: 'Закрыть КУСП № ' + orderNum,
     custom_order: 'Поручение'
@@ -3004,7 +3020,6 @@ function submitOrder(e) {
     }
   });
 }
-
 function renderManageOrders() {
   const list = clearBox('manage-orders-list');
   const orders = getAllOrders();
@@ -3086,6 +3101,7 @@ function renderTeam() {
     )));
   });
 }
+
 function switchWorkloadSubtab(sub) {
   triggerHaptic(10);
   document.getElementById('wl-part-load').classList.toggle('hidden', sub !== 'load');
@@ -3255,7 +3271,6 @@ function renderWorkload() {
   });
 }
 
-/* === ДАШБОРД АНАЛИТИКИ РАСКРЫВАЕМОСТИ И ТОП МЕСТ ДТП === */
 function renderAnalyticsDashboard() {
   const box = document.getElementById('analytics-dashboard');
   if (!box) return;
@@ -3376,7 +3391,6 @@ function renderAnalyticsDashboard() {
   box.appendChild(el('div', { className: 'card' }, placesCardChildren));
 }
 
-/* === ВЕРТИКАЛЬНЫЙ ЕДИНЫЙ ГРАФИК ДЕЖУРСТВ И СОБЫТИЙ (слева дни, сверху иконки и имена сотрудников) === */
 function renderSchedule() {
   const fMonth = document.getElementById('filter-month').value;
   if (!fMonth) return;
@@ -3619,7 +3633,6 @@ function clearExistingSchedule() {
   postAPI({ action: 'delete_schedule', record_id: existingId });
 }
 
-/* === МОДАЛЬНЫЕ ОКНА ДТП И УПРАВЛЕНИЕ КОМАНДОЙ === */
 function openCreateModal() {
   if (state.activeTab === 'tasks' && state.deptSubtab === 'kusp') {
     openKuspModal('');
@@ -3912,9 +3925,14 @@ function switchTab(tabId, btn) {
   document.querySelectorAll('nav button').forEach(function(b) { b.classList.remove('active'); });
   if (btn) btn.classList.add('active');
 
+  const hideAdd = (tabId === 'schedule' || tabId === 'manage' || tabId === 'workload');
   const topAddBtn = document.getElementById('btn-open-modal');
+  const fabAddBtn = document.getElementById('fab-add-btn');
   if (topAddBtn && state.currentUser) {
-    topAddBtn.classList.toggle('hidden', tabId === 'schedule' || tabId === 'manage' || tabId === 'workload');
+    topAddBtn.classList.toggle('hidden', hideAdd);
+  }
+  if (fabAddBtn && state.currentUser) {
+    fabAddBtn.classList.toggle('hidden', hideAdd);
   }
 
   renderActiveAndGlobalViews();
