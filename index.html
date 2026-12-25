@@ -43,34 +43,62 @@
       </form>
     </section>
 
-    <!-- Вкладка 1: Все ДТП и База КУСП -->
+    <!-- Вкладка 1: Дела отдела -->
     <section id="tab-tasks" class="tab-content">
       <div id="stories-bar" class="stories-bar"></div>
 
-      <div class="chips-row">
-        <button class="chip active" onclick="setQuickFilter('all', this)">Все ДТП</button>
-        <button class="chip" onclick="setQuickFilter('mine', this)">Мои материалы</button>
-        <button class="chip" onclick="setQuickFilter('overdue', this)">⚠ Превышен срок</button>
-        <button class="chip" onclick="setQuickFilter('kusp', this)">📋 База КУСП</button>
+      <div class="row" style="gap: 8px; margin-bottom: 10px;">
+        <button id="dept-sub-btn-dtp" class="small" style="flex: 1;" onclick="switchDeptSubtab('dtp')">🚗 Все ДТП</button>
+        <button id="dept-sub-btn-kusp" class="small secondary" style="flex: 1;" onclick="switchDeptSubtab('kusp')">📋 КУСПы</button>
       </div>
 
-      <div class="card" style="padding: 12px;">
-        <input type="text" id="search-text" placeholder="Поиск по номеру, месту, КУСП, инспектору..." oninput="renderTasks()">
-        <div class="row" style="gap: 8px;">
-          <select id="filter-user" style="margin-bottom: 0;" onchange="renderStories(); renderTasks();"></select>
-          <select id="filter-status" style="margin-bottom: 0;" onchange="renderTasks()">
-            <option value="active_only" selected>В производстве</option>
-            <option value="">Все этапы</option>
-            <option value="Возбуждено">Возбуждено</option>
-            <option value="Продлено">Продлено</option>
-            <option value="Окончено">Окончено</option>
-          </select>
+      <!-- Часть 1: Все ДТП -->
+      <div id="dept-part-dtp">
+        <div class="chips-row">
+          <button class="chip active" onclick="setDtpQuickFilter('all', this)">Все этапы</button>
+          <button class="chip" onclick="setDtpQuickFilter('overdue', this)">⚠ Превышен срок</button>
         </div>
+
+        <div class="card" style="padding: 12px;">
+          <input type="text" id="search-text" placeholder="Поиск по номеру, месту, КУСП, инспектору..." oninput="renderTasks()">
+          <div class="row" style="gap: 8px;">
+            <select id="filter-user" style="margin-bottom: 0;" onchange="renderStories(); renderTasks();"></select>
+            <select id="filter-status" style="margin-bottom: 0;" onchange="renderTasks()">
+              <option value="" selected>Все этапы</option>
+              <option value="active_only">В производстве</option>
+              <option value="Возбуждено">Возбуждено</option>
+              <option value="Продлено">Продлено</option>
+              <option value="Окончено">Окончено</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="tasks-list"></div>
       </div>
 
-      <div id="tasks-list"></div>
-    </section>
+      <!-- Часть 2: КУСПы -->
+      <div id="dept-part-kusp" class="hidden">
+        <div class="chips-row">
+          <button class="chip active" onclick="setKuspQuickFilter('all', this)">Все этапы</button>
+          <button class="chip" onclick="setKuspQuickFilter('overdue', this)">⚠ Просрочен срок (7 дн.)</button>
+        </div>
 
+        <div class="card" style="padding: 12px;">
+          <input type="text" id="kusp-search-text" placeholder="Поиск по № КУСП, дате, фабуле, инспектору..." oninput="renderDeptKusp()">
+          <div class="row" style="gap: 8px;">
+            <select id="kusp-filter-user" style="margin-bottom: 0;" onchange="renderDeptKusp()"></select>
+            <select id="kusp-filter-stage" style="margin-bottom: 0;" onchange="renderDeptKusp()">
+              <option value="" selected>Все этапы</option>
+              <option value="На рассмотрении">На рассмотрении</option>
+              <option value="Вынесен отказ">Вынесен отказ</option>
+              <option value="Дело возбуждено">Дело возбуждено</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="dept-kusp-list"></div>
+      </div>
+    </section>
     <!-- Вкладка 2: Мои дела -->
     <section id="tab-my" class="tab-content">
       <div id="my-status-card" class="card"></div>
@@ -157,10 +185,16 @@
       </div>
 
       <div class="card main-roster-card">
-        <div class="card-title" style="font-size: 17px; margin-bottom: 4px;">📊 Единый график дежурств и событий</div>
-        <div class="meta" style="margin-bottom: 10px; font-size: 12.5px;">
-          Первая строка — общие события отдела. Нажмите на любую клетку дня, чтобы добавить или изменить отметку.
+        <div class="row" style="justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 6px;">
+          <div>
+            <div class="card-title" style="font-size: 17px; margin-bottom: 4px;">📊 Единый график дежурств и событий</div>
+            <div id="roster-role-hint" class="meta" style="font-size: 12px;">
+              Первая строка — общие события отдела. Текущий день выделен по центру.
+            </div>
+          </div>
+          <button id="btn-add-schedule" class="small hidden" style="flex-shrink: 0;" onclick="openScheduleAddModal()">+ Внести в график</button>
         </div>
+
         <div class="row" style="gap: 6px; flex-wrap: wrap; margin-bottom: 10px;">
           <span class="badge type-duty">Д — Дежурство</span>
           <span class="badge type-vacation">О — Отпуск</span>
@@ -174,7 +208,7 @@
       </div>
     </section>
 
-    <!-- Вкладка 5 (Последняя справа): УПРАВЛЕНИЕ (только Старший инспектор) -->
+    <!-- Вкладка 5: Управление (только Старший инспектор) -->
     <section id="tab-manage" class="tab-content">
       <div class="row" style="gap: 6px; margin-bottom: 10px;">
         <button id="manage-btn-control" class="small" style="flex: 1;" onclick="switchManageSubtab('control')">🚨 Контроль</button>
@@ -244,13 +278,20 @@
       </div>
     </section>
 
-  </main>
+    <!-- Современный водяной знак -->
+    <footer class="app-watermark">
+      <div class="wm-pill">
+        <span class="wm-dot"></span>
+        <span>Разработано и создано <strong>Жвирко Романом</strong> • 2026</span>
+      </div>
+    </footer>
 
+  </main>
   <!-- Нижняя панель навигации -->
   <nav id="bottom-nav" class="bottom-nav hidden">
     <button id="nav-btn-tasks" class="active" onclick="switchTab('tasks', this)">
       <svg class="nav-icon" viewBox="0 0 24 24"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
-      <span>Все ДТП</span>
+      <span>Дела отдела</span>
     </button>
     <button id="nav-btn-my" onclick="switchTab('my', this)">
       <svg class="nav-icon" viewBox="0 0 24 24"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>
@@ -299,7 +340,7 @@
       </div>
       <form id="form-task" onsubmit="submitTask(event)">
         <input type="hidden" id="t-id">
-        <label>№ ДТП *</label>
+        <label>№ ДТП (или номер связанного КУСП) *</label>
         <input type="text" id="t-dtp-num" required>
 
         <label>Инспектор *</label>
