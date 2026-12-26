@@ -48,6 +48,9 @@
     <section id="tab-tasks" class="tab-content">
       <div id="stories-bar" class="stories-bar"></div>
 
+      <!-- Плашка: Кто сегодня дежурит и события отдела -->
+      <div id="dept-today-banner" class="card" style="padding: 10px 14px; margin-bottom: 10px;"></div>
+
       <!-- Крупный акцентный переключатель разделов -->
       <div class="dept-segment-bar">
         <button id="dept-sub-btn-dtp" class="dept-seg-btn active" onclick="switchDeptSubtab('dtp')">
@@ -69,7 +72,7 @@
 
         <div class="card" style="padding: 12px;">
           <div class="search-voice-wrap">
-            <input type="text" id="search-text" placeholder="Поиск по номеру, месту, КУСП, инспектору..." oninput="debouncedRenderTasks()">
+            <input type="text" id="search-text" placeholder="Поиск по номеру, месту, определению, инспектору..." oninput="debouncedRenderTasks()">
             <button type="button" class="voice-btn" onclick="startVoiceSearch('search-text', renderTasks)" title="Голосовой поиск">🎤</button>
           </div>
           <div class="row" style="gap: 8px;">
@@ -91,7 +94,7 @@
       <div id="dept-part-kusp" class="hidden">
         <div class="chips-row">
           <button id="chip-kusp-all" class="chip active" onclick="setKuspQuickFilter('all', this)">Все этапы</button>
-          <button id="chip-kusp-overdue" class="chip" onclick="setKuspQuickFilter('overdue', this)">⚠ Просрочен срок</button>
+          <button id="chip-kusp-overdue" class="chip" onclick="setKuspQuickFilter('overdue', this)">⚠ Превышен срок</button>
         </div>
 
         <div class="card" style="padding: 12px;">
@@ -133,41 +136,78 @@
         </button>
       </div>
 
-      <!-- Подвкладка Мои ДТП -->
+      <!-- Подвкладка Мои ДТП (фильтры идентичны «ВСЕ ДТП») -->
       <div id="my-subtab-dtp">
-        <div class="row" style="gap: 8px; margin-bottom: 6px;">
-          <select id="my-dtp-status-filter" style="margin-bottom: 0; flex: 1;" onchange="renderMyCabinet()">
-            <option value="active_only" selected>В производстве (Возбуждено / Продлено)</option>
-            <option value="Возбуждено">Только: Возбуждено</option>
-            <option value="Продлено">Только: Продлено</option>
-            <option value="Окончено">Только: Окончено</option>
-            <option value="all">Все мои ДТП</option>
-          </select>
-          <button class="small" onclick="openCreateModal()">+ ДТП</button>
+        <div class="chips-row">
+          <button id="my-chip-dtp-all" class="chip active" onclick="setMyDtpQuickFilter('all', this)">Все этапы</button>
+          <button id="my-chip-dtp-overdue" class="chip" onclick="setMyDtpQuickFilter('overdue', this)">⚠ Превышен срок</button>
         </div>
-        <div class="meta" style="font-size: 11px; margin-bottom: 8px; padding-left: 4px;">
-          💡 Срочные и просроченные закреплены сверху • Свайп влево — следующий этап, вправо — редактировать
+
+        <div class="card" style="padding: 12px;">
+          <div class="search-voice-wrap">
+            <input type="text" id="my-dtp-search-text" placeholder="Поиск по номеру, месту, определению..." oninput="renderMyCabinet()">
+            <button type="button" class="voice-btn" onclick="startVoiceSearch('my-dtp-search-text', renderMyCabinet)" title="Голосовой поиск">🎤</button>
+          </div>
+          <div class="row" style="gap: 8px;">
+            <select id="my-dtp-status-filter" style="margin-bottom: 0; flex: 1;" onchange="renderMyCabinet()">
+              <option value="active_only" selected>В производстве (Возбуждено / Продлено)</option>
+              <option value="Возбуждено">Возбуждено</option>
+              <option value="Продлено">Продлено</option>
+              <option value="Окончено">Окончено</option>
+              <option value="all">Все этапы</option>
+            </select>
+            <button class="small" onclick="openCreateModal()">+ ДТП</button>
+          </div>
         </div>
         <div id="my-dtp-list"></div>
       </div>
 
-      <!-- Подвкладка Мои КУСПы -->
+      <!-- Подвкладка Мои КУСПы (фильтры идентичны «КУСПы» отдела) -->
       <div id="my-subtab-kusp" class="hidden">
-        <div class="row" style="gap: 8px; margin-bottom: 10px;">
-          <select id="my-kusp-status-filter" style="margin-bottom: 0; flex: 1;" onchange="renderMyCabinet()">
-            <option value="active_only" selected>В производстве (На рассмотрении)</option>
-            <option value="Вынесен отказ">Вынесен отказ</option>
-            <option value="Дело возбуждено">Дело возбуждено</option>
-            <option value="all">Все мои КУСПы</option>
-          </select>
-          <button class="small" onclick="openKuspModal('')">+ КУСП</button>
+        <div class="chips-row">
+          <button id="my-chip-kusp-all" class="chip active" onclick="setMyKuspQuickFilter('all', this)">Все этапы</button>
+          <button id="my-chip-kusp-overdue" class="chip" onclick="setMyKuspQuickFilter('overdue', this)">⚠ Превышен срок</button>
+        </div>
+
+        <div class="card" style="padding: 12px;">
+          <div class="search-voice-wrap">
+            <input type="text" id="my-kusp-search-text" placeholder="Поиск по № КУСП, дате, фабуле..." oninput="renderMyCabinet()">
+            <button type="button" class="voice-btn" onclick="startVoiceSearch('my-kusp-search-text', renderMyCabinet)" title="Голосовой поиск">🎤</button>
+          </div>
+          <div class="row" style="gap: 8px;">
+            <select id="my-kusp-status-filter" style="margin-bottom: 0; flex: 1;" onchange="renderMyCabinet()">
+              <option value="active_only" selected>На рассмотрении</option>
+              <option value="Вынесен отказ">Вынесен отказ</option>
+              <option value="Дело возбуждено">Дело возбуждено</option>
+              <option value="all">Все этапы</option>
+            </select>
+            <button class="small" onclick="openKuspModal('')">+ КУСП</button>
+          </div>
         </div>
         <div id="my-kusp-list"></div>
       </div>
 
-      <!-- Подвкладка Отказники -->
+      <!-- Подвкладка Отказники (с чипами и фильтром основания: КУСП vs Механизм ДТП) -->
       <div id="my-subtab-otkaz" class="hidden">
-        <button style="width: 100%; margin-bottom: 10px;" onclick="openOtkazModal('')">+ Внести определение (Отказник по КУСП / механизму)</button>
+        <div class="chips-row">
+          <button id="my-chip-otkaz-all" class="chip active" onclick="setMyOtkazQuickFilter('all', this)">Все этапы</button>
+          <button id="my-chip-otkaz-overdue" class="chip" onclick="setMyOtkazQuickFilter('overdue', this)">⚠ Вступили в силу (Мера № 60)</button>
+        </div>
+
+        <div class="card" style="padding: 12px;">
+          <div class="search-voice-wrap">
+            <input type="text" id="my-otkaz-search-text" placeholder="Поиск по № определения, КУСП, ДТП, пункту ПДД..." oninput="renderMyCabinet()">
+            <button type="button" class="voice-btn" onclick="startVoiceSearch('my-otkaz-search-text', renderMyCabinet)" title="Голосовой поиск">🎤</button>
+          </div>
+          <div class="row" style="gap: 8px;">
+            <select id="my-otkaz-source-filter" style="margin-bottom: 0; flex: 1;" onchange="renderMyCabinet()">
+              <option value="all" selected>Все основания (КУСП и Механизм ДТП)</option>
+              <option value="kusp">📋 По решению КУСП</option>
+              <option value="mechanism">🚗 По механизму ДТП</option>
+            </select>
+            <button class="small" onclick="openOtkazModal('')">+ Отказник</button>
+          </div>
+        </div>
         <div id="my-otkaz-list"></div>
       </div>
 
@@ -215,7 +255,6 @@
         <div id="analytics-dashboard"></div>
       </div>
     </section>
-
     <!-- Вкладка 4: Календарь (Вертикальный график: слева дни, сверху отдел и сотрудники) -->
     <section id="tab-schedule" class="tab-content">
       <div class="card" style="padding: 12px;">
@@ -327,6 +366,7 @@
       <span>Разработано и создано <strong>Жвирко Романом</strong> • 2026</span>
     </div>
   </footer>
+
   <!-- Плавающая кнопка быстрого добавления под большой палец (FAB) -->
   <button id="fab-add-btn" class="fab-add-btn hidden" onclick="openCreateModal()" title="Добавить запись">+</button>
 
@@ -353,7 +393,6 @@
       <span>Управление</span>
     </button>
   </nav>
-
   <!-- Модальное окно уведомлений -->
   <div id="notif-modal" class="modal-overlay hidden" onclick="if(event.target===this) closeNotifModal()">
     <div class="modal-box">
@@ -373,7 +412,7 @@
     </div>
   </div>
 
-  <!-- Модальное окно ДТП (ч. 2 ст. 12.27 КоАП РФ + параллельный контроль механизма ДТП) -->
+  <!-- Модальное окно ДТП (Левая ветка: ч. 2 ст. 12.27 КоАП РФ | Правая ветка: Механизм ДТП) -->
   <div id="modal" class="modal-overlay hidden" onclick="if(event.target===this) closeModal()">
     <div class="modal-box">
       <div class="sheet-handle"></div>
@@ -411,7 +450,7 @@
 
         <div class="row" style="gap: 8px;">
           <div style="flex: 1;">
-            <label>Этап производства (ч. 2 ст. 12.27) *</label>
+            <label>Этап производства *</label>
             <select id="t-true-status" onchange="previewKoapStatus()">
               <option value="Возбуждено">Возбуждено</option>
               <option value="Продлено">Продлено</option>
@@ -424,39 +463,74 @@
           </div>
         </div>
 
-        <!-- Итоговое решение по ч. 2 ст. 12.27 КоАП РФ при завершении -->
-        <div id="t-outcome-wrap" class="hidden">
-          <label>Итоговое решение по ч. 2 ст. 12.27 КоАП РФ *</label>
-          <select id="t-outcome">
-            <option value="Протокол в суд">Протокол направлен в суд (ст. 28.2 / 28.8 КоАП РФ)</option>
-            <option value="Прекращено п.6 ч.1 ст.24.5">Прекращено по срокам давности (п. 6 ч. 1 ст. 24.5 КоАП РФ)</option>
-            <option value="Прекращено п.1 ч.1 ст.24.5">Прекращено за отсутствием события АП (п. 1 ч. 1 ст. 24.5 КоАП РФ)</option>
-            <option value="Прекращено п.2 ч.1 ст.24.5">Прекращено за отсутствием состава АП (п. 2 ч. 1 ст. 24.5 КоАП РФ)</option>
-            <option value="Прекращено иные п. ч.1 ст.24.5">Прекращено по иным пунктам ч. 1 ст. 24.5 КоАП РФ</option>
-          </select>
-        </div>
-
         <div id="t-koap-advice" class="koap-advice-banner hidden"></div>
 
-        <div class="row" style="gap: 8px;">
-          <div style="flex: 1;">
-            <label>Текущий статус</label>
-            <select id="t-cur-status">
-              <option value="Не назначено">Не назначено</option>
-              <option value="Судебный">Судебный</option>
-              <option value="Глухарь">Глухарь</option>
-            </select>
-          </div>
-          <div style="flex: 1;">
-            <label>Механизм ДТП (причина)</label>
-            <select id="t-mechanism" onchange="previewKoapStatus()">
-              <option value="Отказ">Отказ (ст. 28.1 КоАП)</option>
-              <option value="Протокол">Протокол (60 дн., ст. 4.5)</option>
-            </select>
+        <!-- ВЕТКА 1: Решение по ч. 2 ст. 12.27 КоАП РФ -->
+        <div style="padding: 10px 12px; border-radius: 14px; background: var(--input-bg); border: 1px solid var(--border); margin-bottom: 10px;">
+          <label style="color: var(--accent); font-weight: 800;">1. Решение по ч. 2 ст. 12.27 КоАП РФ</label>
+          <select id="t-art1227-decision" onchange="onArt1227DecisionChange()">
+            <option value="Решение не принято">Решение не принято</option>
+            <option value="Протокол">Протокол (номер, дата)</option>
+            <option value="Прекращён">Прекращён (номер, дата, пункт КоАП)</option>
+          </select>
+
+          <div id="t-art1227-details" class="hidden">
+            <div class="row" style="gap: 8px;">
+              <div style="flex: 1;">
+                <label id="t-art1227-num-lbl">Номер документа *</label>
+                <input type="text" id="t-art1227-num" placeholder="Например: 77 АБ 123456">
+              </div>
+              <div style="flex: 1;">
+                <label id="t-art1227-date-lbl">Дата документа *</label>
+                <input type="date" id="t-art1227-date">
+              </div>
+            </div>
+            <div id="t-art1227-clause-wrap" class="hidden">
+              <label>Основание прекращения (пункт / статья КоАП РФ) *</label>
+              <select id="t-art1227-clause">
+                <option value="п. 6 ч. 1 ст. 24.5 КоАП РФ (истечение сроков давности)">п. 6 ч. 1 ст. 24.5 КоАП РФ (истечение сроков давности)</option>
+                <option value="п. 1 ч. 1 ст. 24.5 КоАП РФ (отсутствие события АП)">п. 1 ч. 1 ст. 24.5 КоАП РФ (отсутствие события АП)</option>
+                <option value="п. 2 ч. 1 ст. 24.5 КоАП РФ (отсутствие состава АП)">п. 2 ч. 1 ст. 24.5 КоАП РФ (отсутствие состава АП)</option>
+                <option value="иные пункты ч. 1 ст. 24.5 КоАП РФ">иные пункты ч. 1 ст. 24.5 КоАП РФ</option>
+              </select>
+            </div>
           </div>
         </div>
 
-        <div id="t-mech-hint" class="meta" style="font-size: 11.5px; margin-bottom: 10px; padding: 7px 10px; border-radius: 10px; background: var(--input-bg);"></div>
+        <!-- ВЕТКА 2: Механизм ДТП -->
+        <div style="padding: 10px 12px; border-radius: 14px; background: var(--input-bg); border: 1px solid var(--border); margin-bottom: 10px;">
+          <label style="color: var(--purple); font-weight: 800;">2. Механизм ДТП (нарушение ПДД)</label>
+          <select id="t-mechanism" onchange="onMechanismChange()">
+            <option value="Решение не принято">Решение не принято</option>
+            <option value="Протокол">Протокол (номер, дата)</option>
+            <option value="Отказник">Отказник (номер, дата, пункт правил ПДД)</option>
+          </select>
+
+          <div id="t-mech-details" class="hidden">
+            <div class="row" style="gap: 8px;">
+              <div style="flex: 1;">
+                <label id="t-mech-num-lbl">Номер *</label>
+                <input type="text" id="t-mech-num" placeholder="Например: 415">
+              </div>
+              <div style="flex: 1;">
+                <label id="t-mech-date-lbl">Дата *</label>
+                <input type="date" id="t-mech-date">
+              </div>
+            </div>
+            <div id="t-mech-pdd-wrap" class="hidden">
+              <label>Пункт правил ПДД РФ *</label>
+              <input type="text" id="t-mech-pdd" placeholder="Например: п. 8.12, п. 10.1 ПДД РФ">
+            </div>
+          </div>
+          <div id="t-mech-hint" class="meta" style="font-size: 11.5px; margin-top: 2px;"></div>
+        </div>
+
+        <label>Текущий статус материала</label>
+        <select id="t-cur-status">
+          <option value="Не назначено">Не назначено</option>
+          <option value="Судебный">Судебный</option>
+          <option value="Глухарь">Глухарь</option>
+        </select>
 
         <label>Фабула / Примечания</label>
         <div class="template-chips">
@@ -512,8 +586,8 @@
         <label>Этап рассмотрения КУСП *</label>
         <select id="k-stage" required onchange="onKuspStageChange()">
           <option value="На рассмотрении">На рассмотрении (в производстве)</option>
-          <option value="Вынесен отказ">1. Вынесен отказ (связано с Отказниками)</option>
-          <option value="Дело возбуждено">2. Дело возбуждено (связано с карточками ДТП)</option>
+          <option value="Вынесен отказ">1. Вынесен отказ (в раздел «Отказники» по КУСП)</option>
+          <option value="Дело возбуждено">2. Дело возбуждено (создаётся карточка ДТП)</option>
         </select>
 
         <div id="k-link-hint" class="meta" style="margin-bottom: 10px; font-size: 12px; padding: 8px 10px; border-radius: 10px; background: var(--input-bg);"></div>
@@ -533,7 +607,7 @@
     </div>
   </div>
 
-  <!-- Модальное окно Отказник (по КУСП или механизму ДТП + дата вручения копии + мера № 60 в ФИС) -->
+  <!-- Модальное окно Отказник (чёткое разделение: по КУСП или по механизму ДТП + пункт ПДД + мера № 60 в ФИС) -->
   <div id="otkaz-modal" class="modal-overlay hidden" onclick="if(event.target===this) closeOtkazModal()">
     <div class="modal-box">
       <div class="sheet-handle"></div>
@@ -543,8 +617,28 @@
       </div>
       <form onsubmit="submitOtkaz(event)">
         <input type="hidden" id="o-id">
-        <label>Номер определения / КУСП / ДТП *</label>
-        <input type="text" id="o-num" required>
+
+        <label>Основание вынесения определения *</label>
+        <select id="o-source" onchange="onOtkazSourceChange()" required>
+          <option value="kusp">📋 По решению КУСП (не связано с карточкой ДТП)</option>
+          <option value="mechanism">🚗 По механизму ДТП (связано только с карточкой ДТП)</option>
+        </select>
+
+        <div class="row" style="gap: 8px;">
+          <div style="flex: 1;">
+            <label>Номер определения *</label>
+            <input type="text" id="o-num" required placeholder="Например: 412">
+          </div>
+          <div style="flex: 1;">
+            <label id="o-parent-num-lbl">Связанный № КУСП *</label>
+            <input type="text" id="o-parent-num" placeholder="Например: 412">
+          </div>
+        </div>
+
+        <div id="o-pdd-wrap" class="hidden">
+          <label>Пункт правил ПДД РФ (для механизма ДТП)</label>
+          <input type="text" id="o-pdd" placeholder="Например: п. 8.12 ПДД РФ">
+        </div>
 
         <div class="row" style="gap: 8px;">
           <div style="flex: 1;">
@@ -560,7 +654,7 @@
         <label>Вступление в законную силу (10 сут., ст. 30.3 КоАП РФ) *</label>
         <input type="date" id="o-force-date" required>
 
-        <label>Примечание (КУСП или механизм ДТП)</label>
+        <label>Примечание</label>
         <textarea id="o-note" rows="3"></textarea>
 
         <div class="row" style="gap: 8px;">
@@ -571,7 +665,7 @@
     </div>
   </div>
 
-  <!-- Модальное окно Графика / Событий (открывается старшим инспектором по клику на ячейку) -->
+  <!-- Модальное окно Графика / Событий -->
   <div id="sched-modal" class="modal-overlay hidden" onclick="if(event.target===this) closeSchedModal()">
     <div class="modal-box">
       <div class="sheet-handle"></div>
@@ -611,7 +705,7 @@
     </div>
   </div>
 
-  <!-- Модальное окно редактирования личного профиля (без права смены роли) -->
+  <!-- Модальное окно редактирования личного профиля -->
   <div id="profile-modal" class="modal-overlay hidden" onclick="if(event.target===this) closeProfileModal()">
     <div class="modal-box">
       <div class="sheet-handle"></div>
