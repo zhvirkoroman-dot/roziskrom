@@ -3232,6 +3232,204 @@ function attachTeamRowDrag(rowNode, userId) {
     rowNode.classList.remove('row-dragging');
   });
 }
+function copyDailyDepartmentReport() {
+  const todayStr = getTodayLocalStr();
+  const dtps = getAllDtp();
+  const activeDtp = dtps.filter(function(t) { return t.trueStatus !== 'Окончено'; });
+  const overdueDtp = activeDtp.filter(function(t) { return t.koapExceeded || t.mechUrgent; });
+  const kusps = getAllKusp().filter(function(k) { return getKuspLinkedState(k).effectiveStage === 'На рассмотрении'; });
+  const overdueKusp = kusps.filter(function(k) { return getKuspLinkedState(k).deadlineInfo.overdue; });
+  const dutyUsers = state.schedule
+    .filter(function(s) { return s.type === 'duty' && normalizeDateStr(s.date) === todayStr; })
+    .map(function(s) { return getUserDisplayName(s.vk_id); });
+
+  const report = new Array(
+    '📊 СВОДКА «МОЙ РОЗЫСК» за ' + formatDateRu(todayStr),
+    '🚓 На дежурстве: ' + (dutyUsers.length ? dutyUsers.join(', ') : 'не назначено'),
+    '🚗 ДТП в производстве: ' + activeDtp.length + ' (превышен срок: ' + overdueDtp.length + ')',
+    '📋 КУСП на рассмотрении: ' + kusps.length + ' (превышен срок: ' + overdueKusp.length + ')',
+    '📄 Отказников в базе: ' + getAllOtkaz().length
+  ).join('\n');
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(report).then(function() {
+      triggerHaptic(25);
+      alert('✅ Сводка скопирована в буфер обмена:\n\n' + report);
+    }).catch(function() {
+      prompt('Скопируйте сводку:', report);
+    });
+  } else {
+    prompt('Скопируйте сводку:', report);
+  }
+}
+
+function renderManageTab() {
+  if (!canOpenManageTab()) return;
+  renderControlTab();
+  renderManageOrders();
+  renderTeam();
+}
+
+function renderControlTab() {
+  const container = clearBox('control-list');
+  const todayStr = getTodayLocalStr();
+
+  const overdueDtp = getAllDtp().filter(function(t) {
+    return (t.koapExceeded || t.mechUrgent) && t.trueStatus !== 'Окончено';
+  });
+
+  const overdueKusp = getAllKusp().filter(function(k) {
+    const info = getKuspLinkedState(k);
+    return info.effectiveStage === 'На рассмотрении' && info.deadlineInfo.overdue;
+  });
+
+  const activeOtkaz = getAllOtkaz().filter(function(o) {
+    return o.forceDate && todayStr >= o.forceDate && !o.measure60Done;
+  });
+
+  if (!overdueDtp.length && !overdueKusp.length && !activeOtkaz.length) {
+    container.appendChild(el('div', { className: 'card meta', style: 'text-align:center; padding:32px;', text: '✅ Просроченных материалов ДТП, КУСП и вступивших в силу отказников нет' }));
+    return;
+  }
+
+  const grouped = {};
+  state.users.forEach(function(u) {
+    grouped[String(u.vk_id)] = { user: u, dtps: new Array(), kusps: new Array(), otkazs: new Array() };
+  });
+
+  overdueDtp.forEach(function(t) {
+    const uid = String(t.assignee_id);
+    if (!grouped[uid]) grouped[uid] = { user: { vk_id: uid, full_name: uid, role: 'worker' }, dtps: new Array(), kusps: new Array(), otkazs: new Array() };
+    grouped[uid].dtps.push(t);
+  });
+
+  overdueKusp.forEach(function(k) {
+    const uid = String(k.assignee_id);
+    if (!grouped[uid]) grouped[uid] = { user: { vk_id: uid, full_name: uid, role: 'worker' }, dtps: new Array(), kusps: new Array(), otkazs: new Array() };
+    grouped[uid].kusps.push(k);
+  });
+
+  activeOtkaz.forEach(function(o) {
+    const uid = String(o.assignee_id);
+    if (!grouped[uid]) grouped[uid] = { user: { vk_id: uid, full_name: uid, role: 'worker' }, dtps: new Array(), kusps: new Array(), otkazs: new Array() };
+    grouped[uid].otkazs.push(o);
+  });
+
+  Object.keys(grouped).forEach(function(uid) {
+    const entry = grouped[uid];
+    const totalCount = entry.dtps.length + entry.kusps.length + entry.otkazs.length;
+    if (!totalCount) return;
+
+    const cleanName = getCleanUserName(entry.user);
+    const phone = parseUserPhone(entry.user);
+    const itemsList = new Array();
+
+    entry.dtps.forEach(function(t) {
+      itemsList.push(el('div', {
+        className: 'notif-item urgent',
+        style: 'margin-bottom:6px;',
+        onclick: function() { openEditModal(t.task_id); }
+      }, new Array(
+        el('div', { className: 'row', style: 'justify-content:space-between; gap:6px;' }, new Array(
+          el('div', { style: 'font-weight:700; font-size:14px;', text: '📍 ' + t.place }),
+          el('span', { className: 'koap-badge exceeded', text: t.koapExceeded ? t.koapReason : 'Срок мех. 60 дн.' })
+        )),
+        el('div', {
+          className: 'meta',
+          style: 'font-size:12px; margin-top:3px;',
+          text: 'ДТП № ' + t.dtpNum + ' • Дата ДТП: ' + formatDateRu(t.dtpDate) + ' • Этап: ' + t.trueStatus
+        })
+      )));
+    });
+
+    entry.kusps.forEach(function(k) {
+      const dl = getKuspLinkedState(k).deadlineInfo;
+      itemsList.push(el('div', {
+        className: 'notif-item urgent',
+        style: 'margin-bottom:6px;',
+        onclick: function() { openKuspModal(k.task_id); }
+      }, new Array(
+        el('div', { className: 'row', style: 'justify-content:space-between; gap:6px;' }, new Array(
+          el('div', { style: 'font-weight:700; font-size:14px;', text: '📋 КУСП № ' + k.kuspNum + ' от ' + formatDateRu(k.kuspDate) }),
+          el('span', { className: 'koap-badge exceeded', text: dl.reason })
+        )),
+        el('div', {
+          className: 'meta',
+          style: 'font-size:12px; margin-top:3px;',
+          text: 'Срок ' + dl.daysLimit + ' сут. истёк ' + formatDateRu(dl.deadlineStr) + (k.cleanDesc ? ' • ' + k.cleanDesc : '')
+        })
+      )));
+    });
+
+    entry.otkazs.forEach(function(o) {
+      const srcLbl = o.otkazSource === 'mechanism' ? 'Механизм ДТП' : 'КУСП';
+      itemsList.push(el('div', {
+        className: 'notif-item urgent',
+        style: 'margin-bottom:6px; border-left-color: var(--warning);',
+        onclick: function() { openOtkazModal(o.task_id); }
+      }, new Array(
+        el('div', { className: 'row', style: 'justify-content:space-between; gap:6px;' }, new Array(
+          el('div', { style: 'font-weight:700; font-size:14px;', text: '📄 Отказник № ' + o.otkazNum + ' (' + srcLbl + ')' }),
+          el('span', { className: 'koap-badge exceeded', text: 'Мера № 60 в ФИС!' })
+        )),
+        el('div', {
+          className: 'meta',
+          style: 'font-size:12px; margin-top:3px;',
+          text: 'Вступило в силу: ' + formatDateRu(o.forceDate) + ' (рекомендуется внести меру № 60 в ФИС)'
+        })
+      )));
+    });
+
+    container.appendChild(el('div', { className: 'card urgent-border' }, new Array(
+      el('div', { className: 'post-header', style: 'margin-bottom:10px; flex-wrap:wrap; gap:8px;' }, new Array(
+        el('div', { className: 'post-author' }, new Array(
+          buildAvatarNode(entry.user, 'post-avatar'),
+          el('div', null, new Array(
+            el('div', { className: 'card-title', text: cleanName }),
+            el('div', {
+              className: 'meta',
+              text: getRoleLabel(entry.user.role) + (phone ? ' • ' + phone : '') + ' • На контроле: ' + totalCount
+            })
+          ))
+        )),
+        el('button', {
+          className: 'small sms-btn',
+          text: '💬 Отправить СМС',
+          onclick: function() { sendControlSms(entry.user, entry.dtps, entry.kusps, entry.otkazs); }
+        })
+      )),
+      el('div', null, itemsList)
+    )));
+  });
+}
+
+function sendControlSms(userObj, dtps, kusps, otkazs) {
+  let phone = parseUserPhone(userObj);
+  const cleanName = getCleanUserName(userObj);
+
+  if (!phone) {
+    const entered = prompt('У сотрудника «' + cleanName + '» не указан телефон.\nВведите номер телефона для отправки СМС:', '+7');
+    if (!entered) return;
+    phone = entered.replace(/[^\d+]/g, '');
+  }
+
+  const lines = new Array('МОЙ РОЗЫСК. ' + cleanName + ', у вас на контроле материалы:');
+  let n = 1;
+  dtps.forEach(function(t) {
+    lines.push((n++) + ') ДТП № ' + t.dtpNum + ' от ' + formatDateRu(t.dtpDate) + ' (' + t.place + ') — ' + (t.koapExceeded ? t.koapReason : 'истекает 60 дн. по механизму') + '.');
+  });
+  kusps.forEach(function(k) {
+    const dl = getKuspLinkedState(k).deadlineInfo;
+    lines.push((n++) + ') КУСП № ' + k.kuspNum + ' от ' + formatDateRu(k.kuspDate) + ' — ' + dl.reason + '.');
+  });
+  otkazs.forEach(function(o) {
+    lines.push((n++) + ') Отказник № ' + o.otkazNum + ' вступил в силу ' + formatDateRu(o.forceDate) + ' — внесите меру № 60 в ФИС.');
+  });
+
+  const smsText = lines.join('\n');
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  window.location.href = 'sms:' + encodeURIComponent(phone) + (isIOS ? '&' : '?') + 'body=' + encodeURIComponent(smsText);
+}
 
 function renderTeam() {
   if (!canOpenManageTab()) return;
