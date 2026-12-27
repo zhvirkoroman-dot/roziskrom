@@ -1,4 +1,4 @@
-const API_URL = 'https://script.google.com/macros/s/AKfycbxdJIrt1lVXns79bqxtSlOgQVHmcwHoNKTA-xyzMlwlWck6jTULFJOyVqi878cHCGdkmg/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbzOc6xdJ0pA4bw2q3MIaQ3a9Z1_RQBa2QQcS8-0VJ9_7ajHsxp4WpS8VLIuVAGUsBye/exec';
 const PAGE_LIMIT = 25;
 
 const PERMISSION_DEFS = new Array(
