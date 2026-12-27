@@ -25,7 +25,6 @@
       </button>
       <button class="icon-btn" onclick="toggleTheme()" title="Тема">🌓</button>
       <button id="btn-refresh" class="icon-btn hidden" onclick="loadData(false)" title="Обновить">↻</button>
-      <button id="btn-open-modal" class="icon-btn add-plus-btn hidden" onclick="openCreateModal()" title="Добавить">+</button>
       <button id="btn-logout" class="icon-btn hidden" onclick="logout()" title="Выход">🚪</button>
     </div>
   </header>
@@ -71,9 +70,12 @@
         </div>
 
         <div class="card" style="padding: 12px;">
-          <div class="search-voice-wrap">
-            <input type="text" id="search-text" placeholder="Поиск по номеру, месту, определению, инспектору..." oninput="debouncedRenderTasks()">
-            <button type="button" class="voice-btn" onclick="startVoiceSearch('search-text', renderTasks)" title="Голосовой поиск">🎤</button>
+          <div class="row" style="gap: 8px; margin-bottom: 10px;">
+            <div class="search-voice-wrap" style="flex: 1; margin-bottom: 0;">
+              <input type="text" id="search-text" placeholder="Поиск по номеру, месту, КУСП..." oninput="debouncedRenderTasks()">
+              <button type="button" class="voice-btn" onclick="startVoiceSearch('search-text', renderTasks)" title="Голосовой поиск">🎤</button>
+            </div>
+            <button type="button" id="btn-add-dtp-dept" class="small" style="white-space: nowrap; height: 41px;" onclick="openCreateModalWithPrefill({})">+ ДТП</button>
           </div>
           <div class="row" style="gap: 8px;">
             <select id="filter-user" style="margin-bottom: 0;" onchange="state.dtpPageSize=PAGE_LIMIT; renderStories(); renderTasks();"></select>
@@ -98,9 +100,12 @@
         </div>
 
         <div class="card" style="padding: 12px;">
-          <div class="search-voice-wrap">
-            <input type="text" id="kusp-search-text" placeholder="Поиск по № КУСП, дате, фабуле, инспектору..." oninput="debouncedRenderKusp()">
-            <button type="button" class="voice-btn" onclick="startVoiceSearch('kusp-search-text', renderDeptKusp)" title="Голосовой поиск">🎤</button>
+          <div class="row" style="gap: 8px; margin-bottom: 10px;">
+            <div class="search-voice-wrap" style="flex: 1; margin-bottom: 0;">
+              <input type="text" id="kusp-search-text" placeholder="Поиск по № КУСП, дате, фабуле..." oninput="debouncedRenderKusp()">
+              <button type="button" class="voice-btn" onclick="startVoiceSearch('kusp-search-text', renderDeptKusp)" title="Голосовой поиск">🎤</button>
+            </div>
+            <button type="button" id="btn-add-kusp-dept" class="small" style="white-space: nowrap; height: 41px;" onclick="openKuspModal('')">+ КУСП</button>
           </div>
           <div class="row" style="gap: 8px;">
             <select id="kusp-filter-user" style="margin-bottom: 0;" onchange="state.kuspPageSize=PAGE_LIMIT; renderDeptKusp()"></select>
@@ -136,7 +141,7 @@
         </button>
       </div>
 
-      <!-- Подвкладка Мои ДТП (фильтры идентичны «ВСЕ ДТП») -->
+      <!-- Подвкладка Мои ДТП -->
       <div id="my-subtab-dtp">
         <div class="chips-row">
           <button id="my-chip-dtp-all" class="chip active" onclick="setMyDtpQuickFilter('all', this)">Все этапы</button>
@@ -144,25 +149,25 @@
         </div>
 
         <div class="card" style="padding: 12px;">
-          <div class="search-voice-wrap">
-            <input type="text" id="my-dtp-search-text" placeholder="Поиск по номеру, месту, определению..." oninput="renderMyCabinet()">
-            <button type="button" class="voice-btn" onclick="startVoiceSearch('my-dtp-search-text', renderMyCabinet)" title="Голосовой поиск">🎤</button>
+          <div class="row" style="gap: 8px; margin-bottom: 10px;">
+            <div class="search-voice-wrap" style="flex: 1; margin-bottom: 0;">
+              <input type="text" id="my-dtp-search-text" placeholder="Поиск по № ДТП, КУСП, месту, определению..." oninput="renderMyCabinet()">
+              <button type="button" class="voice-btn" onclick="startVoiceSearch('my-dtp-search-text', renderMyCabinet)" title="Голосовой поиск">🎤</button>
+            </div>
+            <button type="button" id="btn-add-dtp-my" class="small" style="white-space: nowrap; height: 41px;" onclick="openCreateModalWithPrefill({})">+ ДТП</button>
           </div>
-          <div class="row" style="gap: 8px;">
-            <select id="my-dtp-status-filter" style="margin-bottom: 0; flex: 1;" onchange="renderMyCabinet()">
-              <option value="active_only" selected>В производстве (Возбуждено / Продлено)</option>
-              <option value="Возбуждено">Возбуждено</option>
-              <option value="Продлено">Продлено</option>
-              <option value="Окончено">Окончено</option>
-              <option value="all">Все этапы</option>
-            </select>
-            <button class="small" onclick="openCreateModal()">+ ДТП</button>
-          </div>
+          <select id="my-dtp-status-filter" style="margin-bottom: 0;" onchange="renderMyCabinet()">
+            <option value="active_only" selected>В производстве (Возбуждено / Продлено)</option>
+            <option value="Возбуждено">Возбуждено</option>
+            <option value="Продлено">Продлено</option>
+            <option value="Окончено">Окончено</option>
+            <option value="all">Все этапы</option>
+          </select>
         </div>
         <div id="my-dtp-list"></div>
       </div>
 
-      <!-- Подвкладка Мои КУСПы (фильтры идентичны «КУСПы» отдела) -->
+      <!-- Подвкладка Мои КУСПы -->
       <div id="my-subtab-kusp" class="hidden">
         <div class="chips-row">
           <button id="my-chip-kusp-all" class="chip active" onclick="setMyKuspQuickFilter('all', this)">Все этапы</button>
@@ -170,43 +175,43 @@
         </div>
 
         <div class="card" style="padding: 12px;">
-          <div class="search-voice-wrap">
-            <input type="text" id="my-kusp-search-text" placeholder="Поиск по № КУСП, дате, фабуле..." oninput="renderMyCabinet()">
-            <button type="button" class="voice-btn" onclick="startVoiceSearch('my-kusp-search-text', renderMyCabinet)" title="Голосовой поиск">🎤</button>
+          <div class="row" style="gap: 8px; margin-bottom: 10px;">
+            <div class="search-voice-wrap" style="flex: 1; margin-bottom: 0;">
+              <input type="text" id="my-kusp-search-text" placeholder="Поиск по № КУСП, дате, фабуле..." oninput="renderMyCabinet()">
+              <button type="button" class="voice-btn" onclick="startVoiceSearch('my-kusp-search-text', renderMyCabinet)" title="Голосовой поиск">🎤</button>
+            </div>
+            <button type="button" id="btn-add-kusp-my" class="small" style="white-space: nowrap; height: 41px;" onclick="openKuspModal('')">+ КУСП</button>
           </div>
-          <div class="row" style="gap: 8px;">
-            <select id="my-kusp-status-filter" style="margin-bottom: 0; flex: 1;" onchange="renderMyCabinet()">
-              <option value="active_only" selected>На рассмотрении</option>
-              <option value="Вынесен отказ">Вынесен отказ</option>
-              <option value="Дело возбуждено">Дело возбуждено</option>
-              <option value="all">Все этапы</option>
-            </select>
-            <button class="small" onclick="openKuspModal('')">+ КУСП</button>
-          </div>
+          <select id="my-kusp-status-filter" style="margin-bottom: 0;" onchange="renderMyCabinet()">
+            <option value="active_only" selected>На рассмотрении</option>
+            <option value="Вынесен отказ">Вынесен отказ</option>
+            <option value="Дело возбуждено">Дело возбуждено</option>
+            <option value="all">Все этапы</option>
+          </select>
         </div>
         <div id="my-kusp-list"></div>
       </div>
 
-      <!-- Подвкладка Отказники (с чипами и фильтром основания: КУСП vs Механизм ДТП) -->
+      <!-- Подвкладка Отказники -->
       <div id="my-subtab-otkaz" class="hidden">
         <div class="chips-row">
           <button id="my-chip-otkaz-all" class="chip active" onclick="setMyOtkazQuickFilter('all', this)">Все этапы</button>
-          <button id="my-chip-otkaz-overdue" class="chip" onclick="setMyOtkazQuickFilter('overdue', this)">⚠ Вступили в силу (Мера № 60)</button>
+          <button id="my-chip-otkaz-overdue" class="chip" onclick="setMyOtkazQuickFilter('overdue', this)">⚠ На контроле (Мера № 60)</button>
         </div>
 
         <div class="card" style="padding: 12px;">
-          <div class="search-voice-wrap">
-            <input type="text" id="my-otkaz-search-text" placeholder="Поиск по № определения, КУСП, ДТП, пункту ПДД..." oninput="renderMyCabinet()">
-            <button type="button" class="voice-btn" onclick="startVoiceSearch('my-otkaz-search-text', renderMyCabinet)" title="Голосовой поиск">🎤</button>
+          <div class="row" style="gap: 8px; margin-bottom: 10px;">
+            <div class="search-voice-wrap" style="flex: 1; margin-bottom: 0;">
+              <input type="text" id="my-otkaz-search-text" placeholder="Поиск по № определения, КУСП, ДТП, пункту ПДД..." oninput="renderMyCabinet()">
+              <button type="button" class="voice-btn" onclick="startVoiceSearch('my-otkaz-search-text', renderMyCabinet)" title="Голосовой поиск">🎤</button>
+            </div>
+            <button type="button" id="btn-add-otkaz-my" class="small" style="white-space: nowrap; height: 41px;" onclick="openOtkazModal('')">+ Отказник</button>
           </div>
-          <div class="row" style="gap: 8px;">
-            <select id="my-otkaz-source-filter" style="margin-bottom: 0; flex: 1;" onchange="renderMyCabinet()">
-              <option value="all" selected>Все основания (КУСП и Механизм ДТП)</option>
-              <option value="kusp">📋 По решению КУСП</option>
-              <option value="mechanism">🚗 По механизму ДТП</option>
-            </select>
-            <button class="small" onclick="openOtkazModal('')">+ Отказник</button>
-          </div>
+          <select id="my-otkaz-source-filter" style="margin-bottom: 0;" onchange="renderMyCabinet()">
+            <option value="all" selected>Все основания (КУСП и Механизм ДТП)</option>
+            <option value="kusp">📋 По решению КУСП</option>
+            <option value="mechanism">🚗 По механизму ДТП</option>
+          </select>
         </div>
         <div id="my-otkaz-list"></div>
       </div>
@@ -224,7 +229,7 @@
         <button id="wl-sub-btn-analytics" class="small secondary" style="flex: 1;" onclick="switchWorkloadSubtab('analytics')">📊 Аналитика отдела</button>
       </div>
 
-      <!-- Подраздел 1: Нагрузка инспекторов -->
+      <!-- Подраздел 1: Нагрузка инспекторов (сортировка от большей к меньшей) -->
       <div id="wl-part-load">
         <div class="card">
           <div class="row" style="justify-content: space-between; gap: 10px;">
@@ -235,7 +240,7 @@
             <div id="workload-summary" style="text-align: right;"></div>
           </div>
           <div class="meta" style="margin-top: 8px; font-size: 12px;">
-            Учитываются материалы ДТП за месяц + поправка на дни <b>отпуска</b> и <b>больничного</b> по среднему коэффициенту.
+            Сортировка от большей нагрузки к меньшей • Учитываются ДТП за месяц + поправка на дни <b>отпуска</b> и <b>больничного</b>.
           </div>
         </div>
         <div id="workload-list"></div>
@@ -255,7 +260,7 @@
         <div id="analytics-dashboard"></div>
       </div>
     </section>
-    <!-- Вкладка 4: Календарь (Вертикальный график: слева дни, сверху отдел и сотрудники) -->
+    <!-- Вкладка 4: Календарь (Вертикальный график: удержание шапки сотрудника переставляет колонки влево/вправо) -->
     <section id="tab-schedule" class="tab-content">
       <div class="card" style="padding: 12px;">
         <label style="margin-bottom: 4px;">Месяц графика</label>
@@ -266,7 +271,7 @@
         <div style="margin-bottom: 8px;">
           <div class="card-title" style="font-size: 17px; margin-bottom: 4px;">📊 Единый график дежурств и событий</div>
           <div id="roster-role-hint" class="meta" style="font-size: 12px;">
-            Слева — дни месяца, сверху — сотрудники. Текущий день выделен по центру.
+            Удерживайте сотрудника в шапке и двигайте влево/вправо, чтобы поменять колонки местами.
           </div>
         </div>
 
@@ -284,7 +289,7 @@
       </div>
     </section>
 
-    <!-- Вкладка 5: Управление (только Старший инспектор) -->
+    <!-- Вкладка 5: Управление -->
     <section id="tab-manage" class="tab-content">
       <div class="row" style="gap: 6px; margin-bottom: 10px;">
         <button id="manage-btn-control" class="small" style="flex: 1;" onclick="switchManageSubtab('control')">🚨 Контроль</button>
@@ -298,47 +303,32 @@
         <div id="control-list"></div>
       </div>
 
-      <!-- Подраздел 2: Поручить -->
+      <!-- Подраздел 2: Поручить (только письменные поручения + сохранение в шаблоны + дублирование СМС) -->
       <div id="manage-sub-assign" class="hidden">
         <div class="card">
-          <div class="card-title" style="margin-bottom: 10px;">📌 Выдать новое поручение</div>
+          <div class="card-title" style="margin-bottom: 10px;">📌 Выдать письменное поручение</div>
           <form onsubmit="submitOrder(event)">
             <label>Исполнитель *</label>
             <select id="ord-assignee" required></select>
-            <div id="ord-smart-assignee-hint" class="smart-assign-pill hidden"></div>
 
-            <label>Вид поручения *</label>
-            <select id="ord-type" onchange="onOrderTypeChange()" required>
-              <option value="add_dtp">1. Внести расписанное ДТП в базу приложения</option>
-              <option value="close_kusp">2. Закрыть КУСП</option>
-              <option value="custom_order">3. Поручение (текстовое задание)</option>
-            </select>
+            <label>Быстрые шаблоны поручений</label>
+            <div id="ord-templates-bar" class="template-chips"></div>
 
-            <div id="ord-num-date-wrap" class="row" style="gap: 8px;">
-              <div style="flex: 1;">
-                <label id="ord-num-label">Номер ДТП *</label>
-                <input type="text" id="ord-num" placeholder="Например: 145">
-              </div>
-              <div style="flex: 1;">
-                <label id="ord-date-label">Дата ДТП *</label>
-                <input type="date" id="ord-date">
-              </div>
+            <label>Текст поручения *</label>
+            <textarea id="ord-text" rows="3" required placeholder="Опишите задание для инспектора..."></textarea>
+
+            <div class="row" style="gap: 8px;">
+              <button type="submit" style="flex: 1;">📤 Отправить и дублировать СМС</button>
+              <button type="button" class="secondary small" onclick="saveCurrentOrderAsTemplate()" title="Сохранить текст в шаблоны">💾 В шаблон</button>
             </div>
-
-            <div id="ord-text-wrap">
-              <label id="ord-text-label">Примечание (необязательно)</label>
-              <textarea id="ord-text" rows="2" placeholder="Дополнительная информация..."></textarea>
-            </div>
-
-            <button type="submit" style="width: 100%;">Отправить поручение</button>
           </form>
         </div>
 
-        <h3 style="margin: 14px 4px 8px 4px; font-size: 15px;">Журнал выданных поручений и сверка</h3>
+        <h3 style="margin: 14px 4px 8px 4px; font-size: 15px;">Журнал выданных поручений</h3>
         <div id="manage-orders-list"></div>
       </div>
 
-      <!-- Подраздел 3: Команда -->
+      <!-- Подраздел 3: Команда (перестановка удержанием вверх/вниз + меню разрешений для каждого пользователя) -->
       <div id="manage-sub-team" class="hidden">
         <div class="card">
           <div class="card-title" style="margin-bottom: 10px;">Добавить сотрудника</div>
@@ -352,7 +342,10 @@
           </select>
           <button style="width: 100%;" onclick="addUser()">Добавить в команду</button>
         </div>
-        <h3 style="margin: 14px 4px 8px 4px; font-size: 15px;">Личный состав</h3>
+        <div class="row" style="justify-content: space-between; margin: 14px 4px 8px 4px;">
+          <h3 style="margin: 0; font-size: 15px;">Личный состав</h3>
+          <span class="meta" style="font-size: 11px;">↕ Удерживайте и тяните вверх/вниз</span>
+        </div>
         <div id="team-list"></div>
       </div>
     </section>
@@ -366,9 +359,6 @@
       <span>Разработано и создано <strong>Жвирко Романом</strong> • 2026</span>
     </div>
   </footer>
-
-  <!-- Плавающая кнопка быстрого добавления под большой палец (FAB) -->
-  <button id="fab-add-btn" class="fab-add-btn hidden" onclick="openCreateModal()" title="Добавить запись">+</button>
 
   <!-- Нижняя панель навигации -->
   <nav id="bottom-nav" class="bottom-nav hidden">
@@ -412,7 +402,7 @@
     </div>
   </div>
 
-  <!-- Модальное окно ДТП (Левая ветка: ч. 2 ст. 12.27 КоАП РФ | Правая ветка: Механизм ДТП) -->
+  <!-- Модальное окно ДТП (с прямой привязкой КУСП из базы, 2 ветки решений) -->
   <div id="modal" class="modal-overlay hidden" onclick="if(event.target===this) closeModal()">
     <div class="modal-box">
       <div class="sheet-handle"></div>
@@ -425,12 +415,17 @@
       </div>
       <form id="form-task" onsubmit="submitTask(event)">
         <input type="hidden" id="t-id">
-        <label>№ ДТП (или номер связанного КУСП) *</label>
-        <input type="text" id="t-dtp-num" required>
+
+        <label>№ карточки ДТП *</label>
+        <input type="text" id="t-dtp-num" required placeholder="Например: 74">
+
+        <label>Привязать КУСП по ч. 2 ст. 12.27 КоАП РФ (из базы)</label>
+        <select id="t-linked-kusp">
+          <option value="">— Не привязан —</option>
+        </select>
 
         <label>Инспектор *</label>
         <select id="t-assignee" required></select>
-        <div id="t-smart-assignee-hint" class="smart-assign-pill hidden"></div>
 
         <label>Место ДТП *</label>
         <input type="text" id="t-place" required>
@@ -478,7 +473,7 @@
             <div class="row" style="gap: 8px;">
               <div style="flex: 1;">
                 <label id="t-art1227-num-lbl">Номер документа *</label>
-                <input type="text" id="t-art1227-num" placeholder="Например: 77 АБ 123456">
+                <input type="text" id="t-art1227-num" placeholder="Свой номер документа">
               </div>
               <div style="flex: 1;">
                 <label id="t-art1227-date-lbl">Дата документа *</label>
@@ -510,7 +505,7 @@
             <div class="row" style="gap: 8px;">
               <div style="flex: 1;">
                 <label id="t-mech-num-lbl">Номер *</label>
-                <input type="text" id="t-mech-num" placeholder="Например: 415">
+                <input type="text" id="t-mech-num" placeholder="Свой номер документа">
               </div>
               <div style="flex: 1;">
                 <label id="t-mech-date-lbl">Дата *</label>
@@ -565,7 +560,7 @@
         <div class="row" style="gap: 8px;">
           <div style="flex: 1;">
             <label>Номер КУСП *</label>
-            <input type="text" id="k-num" required placeholder="Например: 412">
+            <input type="text" id="k-num" required placeholder="Например: 1482">
           </div>
           <div style="flex: 1;">
             <label>Дата КУСП *</label>
@@ -581,7 +576,6 @@
 
         <label>Исполнитель *</label>
         <select id="k-assignee" required></select>
-        <div id="k-smart-assignee-hint" class="smart-assign-pill hidden"></div>
 
         <label>Этап рассмотрения КУСП *</label>
         <select id="k-stage" required onchange="onKuspStageChange()">
@@ -607,7 +601,7 @@
     </div>
   </div>
 
-  <!-- Модальное окно Отказник (чёткое разделение: по КУСП или по механизму ДТП + пункт ПДД + мера № 60 в ФИС) -->
+  <!-- Модальное окно Отказник (разделение: по КУСП или по механизму ДТП + привязка по ID из базы) -->
   <div id="otkaz-modal" class="modal-overlay hidden" onclick="if(event.target===this) closeOtkazModal()">
     <div class="modal-box">
       <div class="sheet-handle"></div>
@@ -624,15 +618,21 @@
           <option value="mechanism">🚗 По механизму ДТП (связано только с карточкой ДТП)</option>
         </select>
 
-        <div class="row" style="gap: 8px;">
-          <div style="flex: 1;">
-            <label>Номер определения *</label>
-            <input type="text" id="o-num" required placeholder="Например: 412">
-          </div>
-          <div style="flex: 1;">
-            <label id="o-parent-num-lbl">Связанный № КУСП *</label>
-            <input type="text" id="o-parent-num" placeholder="Например: 412">
-          </div>
+        <label>Номер определения об отказе (свой номер) *</label>
+        <input type="text" id="o-num" required placeholder="Например: 315">
+
+        <div id="o-kusp-select-wrap">
+          <label>Привязать к КУСП из базы</label>
+          <select id="o-linked-kusp">
+            <option value="">— Не выбран —</option>
+          </select>
+        </div>
+
+        <div id="o-dtp-select-wrap" class="hidden">
+          <label>Привязать к карточке ДТП из базы</label>
+          <select id="o-linked-dtp">
+            <option value="">— Не выбрана —</option>
+          </select>
         </div>
 
         <div id="o-pdd-wrap" class="hidden">
@@ -739,12 +739,12 @@
     </div>
   </div>
 
-  <!-- Модальное окно редактирования сотрудника (только Старший инспектор) -->
+  <!-- Модальное окно редактирования сотрудника и МЕНЮ РАЗРЕШЕНИЙ -->
   <div id="edit-user-modal" class="modal-overlay hidden" onclick="if(event.target===this) closeEditUserModal()">
     <div class="modal-box">
       <div class="sheet-handle"></div>
       <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
-        <div class="card-title">✏️ Редактировать сотрудника</div>
+        <div class="card-title">✏️ Сотрудник и разрешения</div>
         <button class="icon-btn" onclick="closeEditUserModal()">✕</button>
       </div>
       <form onsubmit="submitEditUser(event)">
@@ -760,13 +760,18 @@
         <label>Звание / Должность</label>
         <input type="text" id="eu-about" placeholder="Например: инспектор по розыску">
 
-        <label>Роль в отделе *</label>
-        <select id="eu-role">
+        <label>Базовая роль в отделе *</label>
+        <select id="eu-role" onchange="applyDefaultPermissionsForRole()">
           <option value="worker">Инспектор</option>
           <option value="admin">Старший инспектор</option>
         </select>
 
-        <button type="submit" style="width: 100%; margin-top: 4px;">Сохранить данные</button>
+        <div style="margin: 10px 0; padding: 10px 12px; border-radius: 14px; background: var(--input-bg); border: 1px solid var(--border);">
+          <div style="font-weight: 800; font-size: 13px; margin-bottom: 8px; color: var(--accent);">🔐 Разрешения по пунктам на действия:</div>
+          <div id="eu-perms-list"></div>
+        </div>
+
+        <button type="submit" style="width: 100%; margin-top: 4px;">Сохранить данные и права</button>
       </form>
     </div>
   </div>
