@@ -9,8 +9,7 @@ const PERMISSION_DEFS = new Array(
   { key: 'edit_any_kusp', label: 'Редактировать любые КУСП отдела' },
   { key: 'manage_otkaz', label: 'Вести раздел «Отказники» и снимать меру № 60' },
   { key: 'edit_schedule', label: 'Редактировать единый график дежурств' },
-  { key: 'issue_orders', label: 'Выдавать поручения и смотреть контроль' },
-  { key: 'manage_team', label: 'Управлять командой и правами доступа' }
+  { key: 'issue_orders', label: 'Выдавать поручения и смотреть контроль' }
 );
 
 let state = {
@@ -65,10 +64,18 @@ function getDefaultPermissions(role) {
 function getUserPermissions(u) {
   if (!u) return getDefaultPermissions('worker');
   const defaults = getDefaultPermissions(u.role);
+  let serverPerms = null;
+  if (u.permissions) {
+    if (typeof u.permissions === 'string') {
+      try { serverPerms = JSON.parse(u.permissions); } catch (e) {}
+    } else if (typeof u.permissions === 'object') {
+      serverPerms = u.permissions;
+    }
+  }
   const extra = getUserProfileExtra(u.vk_id);
-  const savedPerms = (u.permissions && typeof u.permissions === 'object') ? u.permissions : extra.permissions;
-  if (!savedPerms || typeof savedPerms !== 'object') return defaults;
-  return Object.assign({}, defaults, savedPerms);
+  const merged = Object.assign({}, defaults, extra.permissions || {}, serverPerms || {});
+  merged.manage_team = String(u.role) === 'admin';
+  return merged;
 }
 
 function hasPerm(permKey) {
@@ -96,7 +103,7 @@ function canEditOtkazRecord(assigneeId) {
 }
 
 function canOpenManageTab() {
-  return isSeniorInspector() || hasPerm('issue_orders') || hasPerm('manage_team');
+  return isSeniorInspector() || hasPerm('issue_orders');
 }
 
 function getSavedUserOrder() {
@@ -140,6 +147,10 @@ function moveUserInOrder(fromVkId, toVkId) {
   state.users = sortUsersBySavedOrder(state.users);
   saveCacheSnapshot();
   triggerHaptic(20);
+
+  if (isSeniorInspector()) {
+    postAPI({ action: 'reorder_users', ordered_ids: ids });
+  }
 }
 
 function debounce(fn, delay) {
@@ -4164,7 +4175,7 @@ function closeEditUserModal() {
 
 function submitEditUser(e) {
   e.preventDefault();
-  if (!isSeniorInspector() && !hasPerm('manage_team')) return;
+  if (!isSeniorInspector()) return;
 
   const targetId = document.getElementById('eu-vk-id').value;
   const newName = document.getElementById('eu-name').value.trim();
@@ -4179,9 +4190,6 @@ function submitEditUser(e) {
     newPerms[p.key] = chk ? !!chk.checked : false;
   });
 
-  const targetUser = state.users.find(function(u) { return String(u.vk_id) === String(targetId); });
-  const prevRole = targetUser ? targetUser.role : 'worker';
-
   const existingExtra = getUserProfileExtra(targetId);
   const updatedExtra = Object.assign({}, existingExtra, {
     full_name: newName,
@@ -4194,28 +4202,14 @@ function submitEditUser(e) {
   const storedName = newPhone ? (newName + ' (' + newPhone + ')') : newName;
   closeEditUserModal();
 
-  if (newRole !== prevRole && String(targetId) !== String(state.vkId)) {
-    postAPI({
-      action: 'manage_user',
-      sub_action: 'role',
-      target_vk_id: targetId,
-      new_role: newRole,
-      full_name: storedName
-    });
-  } else {
-    state.users = state.users.map(function(u) {
-      if (String(u.vk_id) === String(targetId)) {
-        return Object.assign({}, u, updatedExtra);
-      }
-      return u;
-    });
-    if (String(targetId) === String(state.vkId) && state.currentUser) {
-      state.currentUser = Object.assign({}, state.currentUser, updatedExtra);
-    }
-    saveCacheSnapshot();
-    renderActiveAndGlobalViews();
-    triggerHaptic(20);
-  }
+  postAPI({
+    action: 'manage_user',
+    sub_action: 'update_full',
+    target_vk_id: targetId,
+    new_role: String(targetId) === String(state.vkId) ? 'admin' : newRole,
+    full_name: storedName,
+    permissions: JSON.stringify(newPerms)
+  });
 }
 
 function removeUser(targetId, name) {
