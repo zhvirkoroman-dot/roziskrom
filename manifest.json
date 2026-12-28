@@ -1,11 +1,11 @@
 {
-  "name": "Рабочее пространство",
-  "short_name": "Задачи",
-  "description": "Корпоративный таск-трекер и график команды",
+  "name": "МОЙ РОЗЫСК",
+  "short_name": "МОЙ РОЗЫСК",
+  "description": "Учёт и контроль материалов ДТП, КУСП и графика дежурств",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f2f3f5",
-  "theme_color": "#2688eb",
+  "background_color": "#e4e9f1",
+  "theme_color": "#0052cc",
   "orientation": "portrait",
   "icons": [
     {
